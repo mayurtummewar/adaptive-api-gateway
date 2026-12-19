@@ -12,6 +12,7 @@ import ProductDetail from './pages/ProductDetail';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Checkout from './pages/Checkout';
+import Profile from './pages/Profile';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -34,6 +35,9 @@ function AppContent() {
           <Route path="/register" element={<Register />} />
           <Route path="/checkout" element={
             <ProtectedRoute><Checkout /></ProtectedRoute>
+          } />
+          <Route path="/profile" element={
+            <ProtectedRoute><Profile /></ProtectedRoute>
           } />
           <Route path="*" element={
             <div className="min-h-screen flex flex-col items-center justify-center text-center px-4 pt-20">

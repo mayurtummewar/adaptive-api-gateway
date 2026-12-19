@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { HiShieldCheck, HiCheckCircle, HiArrowLeft } from 'react-icons/hi';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { addOrder } from '../utils/orders';
 
 const steps = ['Shipping', 'Payment', 'Review'];
 
@@ -16,9 +17,9 @@ export default function Checkout() {
 
   const [shipping, setShipping] = useState({
     firstName: user?.name?.split(' ')[0] || '',
-    lastName: user?.name?.split(' ')[1] || '',
+    lastName: user?.name?.split(' ').slice(1).join(' ') || '',
     email: user?.email || '',
-    phone: '', address: '', city: '', zip: '', country: 'United States',
+    phone: user?.phone || '', address: user?.address || '', city: user?.city || '', zip: user?.zip || '', country: user?.country || 'United States',
   });
   const [payment, setPayment] = useState({ card: '', expiry: '', cvv: '', name: '' });
 
@@ -32,6 +33,7 @@ export default function Checkout() {
   const handlePlaceOrder = async () => {
     setLoading(true);
     await new Promise(r => setTimeout(r, 2000));
+    addOrder({ userId: user.id, items, shipping, totals: { subtotal: total, tax, shippingFee: shipping_fee, grandTotal } });
     clearCart();
     setOrdered(true);
     setLoading(false);
@@ -54,7 +56,10 @@ export default function Checkout() {
           <p className="text-2xl font-bold text-ink">${grandTotal.toFixed(2)}</p>
           <p className="text-xs text-gray-400 mt-1">Estimated delivery: 3-5 business days</p>
         </div>
-        <Link to="/" className="btn-primary">Continue Shopping</Link>
+        <div className="flex gap-3 justify-center">
+          <Link to="/profile?tab=orders" className="btn-primary">Track Order</Link>
+          <Link to="/" className="btn-secondary">Continue Shopping</Link>
+        </div>
       </div>
     </div>
   );

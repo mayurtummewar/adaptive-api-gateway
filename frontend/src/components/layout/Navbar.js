@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { HiOutlineShoppingBag, HiOutlineSearch, HiOutlineUser, HiOutlineMenu, HiX, HiOutlineLogout, HiChevronDown } from 'react-icons/hi';
+import { HiOutlineShoppingBag, HiOutlineSearch, HiOutlineUser, HiOutlineMenu, HiX, HiOutlineLogout, HiChevronDown, HiOutlineTruck } from 'react-icons/hi';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -95,10 +95,13 @@ export default function Navbar() {
                 </button>
                 {userMenu && (
                   <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-lg border border-gray-100 py-2 animate-fade-in">
-                    <div className="px-4 py-2 border-b border-gray-100">
+                    <Link to="/profile" className="block px-4 py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200">
                       <p className="text-sm font-semibold text-ink">{user.name}</p>
                       <p className="text-xs text-gray-400 truncate">{user.email}</p>
-                    </div>
+                    </Link>
+                    <Link to="/profile?tab=orders" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors duration-200">
+                      <HiOutlineTruck className="w-4 h-4" /> My Orders
+                    </Link>
                     <button onClick={() => { logout(); setUserMenu(false); }}
                       className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors duration-200">
                       <HiOutlineLogout className="w-4 h-4" /> Sign Out

@@ -36,13 +36,24 @@ export function AuthProvider({ children }) {
     return safeUser;
   };
 
+  const updateProfile = (data) => {
+    const { password: _p, id: _i, email: _e, ...fields } = data; // never overwrite these
+    const users = JSON.parse(localStorage.getItem('techmart_users') || '[]');
+    const updatedUsers = users.map(u => u.id === user.id ? { ...u, ...fields } : u);
+    localStorage.setItem('techmart_users', JSON.stringify(updatedUsers));
+    const updated = { ...user, ...fields };
+    setUser(updated);
+    localStorage.setItem('techmart_user', JSON.stringify(updated));
+    return updated;
+  };
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem('techmart_user');
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, register, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );
