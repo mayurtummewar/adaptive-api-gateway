@@ -11,7 +11,7 @@ provides realistic traffic for development, testing, and model evaluation.
 
 ## Current Architecture
 
-- **Frontend:** React with Vite under `frontend/`
+- **Frontend:** React (Create React App) under `frontend/`
 - **Backend:** Python/FastAPI service roles under `backend/`, deployed as
   identity, catalog, and commerce containers
 - **Database:** PostgreSQL
@@ -20,8 +20,10 @@ provides realistic traffic for development, testing, and model evaluation.
   `ai-engine/`
 - **Local orchestration:** Docker Compose
 
-The frontend provides product browsing, search, local signup/login, a
-user-owned bag, checkout, and order history. The service roles share the
+The frontend (TechMart, Create React App) provides product browsing, search,
+signup/login backed by the identity service and PostgreSQL, a bag, checkout,
+and order history. Only authentication is connected to the backend so far; the
+rest still runs on local data. The service roles share the
 existing PostgreSQL database through SQLAlchemy. APISIX routes each domain to
 its own service and the Vite development proxy points only at the gateway.
 

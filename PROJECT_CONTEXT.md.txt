@@ -25,12 +25,20 @@ not be marked complete here or elsewhere until it has been tested.
 
 ### Frontend
 
-- React/Vite application is under `frontend/`.
-- React Router provides shop, product detail, bag, local authentication, and
-  order history pages.
-- Product browsing, search, categories, authentication, cart changes, checkout,
-  and order history use `/api/*` through APISIX.
-- The complete signup-to-order flow has been verified through the live gateway.
+- The frontend under `frontend/` is the TechMart React application (Create
+  React App, Tailwind, React Router). It replaced the earlier Vite frontend.
+- **Signup, login, and session restore use the backend** (`/api/auth/*`
+  through APISIX) via `frontend/src/api.js` and `AuthContext.js`. The JWT is
+  kept in `localStorage`; no password is stored in the browser.
+- Products, cart, checkout, and order history are **not yet connected** to the
+  backend: they still use `src/data/products.js` and `localStorage`. Profile
+  extras (phone, address) are also browser-only, and a name edit lasts only
+  until the next page load because the name is read from the server.
+- The earlier claims that the signup-to-order flow was verified through the
+  gateway applied to the previous frontend and no longer describe this one.
+- `package.json` sets `"proxy": "http://localhost:9081"` so the dev server
+  forwards `/api` to APISIX. The committed `package-lock.json` is out of sync
+  with `package.json` (`npm ci` fails); run `npm install` and commit the result.
 
 ### Backend
 
@@ -42,8 +50,13 @@ not be marked complete here or elsewhere until it has been tested.
   orders.
 - Startup creates compatible tables and adds the user ownership columns needed
   by existing local data.
-- The complete PostgreSQL-backed signup, product, cart, stock decrement, order,
-  and order-history flow has been verified through APISIX.
+- Signup and login were re-tested against a real PostgreSQL 16 with the new
+  frontend (pytest suite in `backend/tests/` plus a headless-browser run), but
+  not yet through Docker Compose or APISIX. Earlier verification of the product,
+  cart, and order flow predates the frontend change.
+- `JWT_SECRET` is required (32+ characters, not a placeholder); the service
+  refuses to start without it. Concurrent service start-up serializes schema
+  creation with a PostgreSQL advisory lock.
 
 ### Gateway and Infrastructure
 

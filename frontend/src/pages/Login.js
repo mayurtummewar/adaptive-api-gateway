@@ -19,7 +19,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      login(form.email, form.password);
+      await login(form.email, form.password);
       toast.success('Welcome back!', { icon: '👋', style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
       navigate(from, { replace: true });
     } catch (err) {

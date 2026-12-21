@@ -19,13 +19,13 @@ export default function Register() {
       toast.error('Passwords do not match', { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
       return;
     }
-    if (form.password.length < 6) {
-      toast.error('Password must be at least 6 characters', { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
+    if (form.password.length < 8) {
+      toast.error('Password must be at least 8 characters', { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
       return;
     }
     setLoading(true);
     try {
-      register(form.name, form.email, form.password);
+      await register(form.name, form.email, form.password);
       toast.success('Account created! Welcome to TechMart 🎉', { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
       navigate('/');
     } catch (err) {
@@ -35,7 +35,7 @@ export default function Register() {
     }
   };
 
-  const strength = form.password.length === 0 ? 0 : form.password.length < 6 ? 1 : form.password.length < 10 ? 2 : 3;
+  const strength = form.password.length === 0 ? 0 : form.password.length < 8 ? 1 : form.password.length < 12 ? 2 : 3;
   const strengthLabel = ['', 'Weak', 'Good', 'Strong'];
   const strengthColor = ['', 'bg-red-400', 'bg-amber-400', 'bg-emerald-400'];
 
@@ -75,7 +75,7 @@ export default function Register() {
               <div className="relative">
                 <HiOutlineLockClosed className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input name="password" type={showPass ? 'text' : 'password'} required value={form.password} onChange={handleChange}
-                  placeholder="Min. 6 characters" className="input-field pl-10 pr-10" />
+                  placeholder="Min. 8 characters" className="input-field pl-10 pr-10" />
                 <button type="button" onClick={() => setShowPass(!showPass)}
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   {showPass ? <HiEyeOff className="w-4 h-4" /> : <HiEye className="w-4 h-4" />}

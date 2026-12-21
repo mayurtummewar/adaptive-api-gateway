@@ -1,17 +1,14 @@
-import hashlib
-import hmac
 import os
-import secrets
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import jwt
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from database import Base, engine, ensure_compatibility_columns, get_db
+from database import engine, get_db, init_schema
 from models import Cart, CartItem, Order, OrderItem, Product, User
 from schemas import (
     AuthResponse,
@@ -25,11 +22,10 @@ from schemas import (
     SignupRequest,
     UserResponse,
 )
+from security import DUMMY_PASSWORD_HASH, decode_token, hash_password, issue_token, verify_password
 
 
 SERVICE_ROLE = os.getenv("SERVICE_ROLE", "all")
-JWT_SECRET = os.getenv("JWT_SECRET", "local-development-secret-change-me")
-JWT_ALGORITHM = "HS256"
 
 SEED_PRODUCTS = (
     {
@@ -68,44 +64,6 @@ def seed_products(db: Session) -> None:
         db.commit()
 
 
-def hash_password(password: str, salt: bytes | None = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.scrypt(
-        password.encode("utf-8"),
-        salt=salt,
-        n=2**14,
-        r=8,
-        p=1,
-    )
-    return f"scrypt${salt.hex()}${digest.hex()}"
-
-
-def verify_password(password: str, encoded: str) -> bool:
-    try:
-        algorithm, salt_hex, digest_hex = encoded.split("$")
-        if algorithm != "scrypt":
-            return False
-        expected = hashlib.scrypt(
-            password.encode("utf-8"),
-            salt=bytes.fromhex(salt_hex),
-            n=2**14,
-            r=8,
-            p=1,
-        )
-        return hmac.compare_digest(expected, bytes.fromhex(digest_hex))
-    except (ValueError, TypeError):
-        return False
-
-
-def issue_token(user: User) -> str:
-    now = datetime.now(timezone.utc)
-    return jwt.encode(
-        {"sub": str(user.id), "email": user.email, "iat": now, "exp": now + timedelta(hours=8)},
-        JWT_SECRET,
-        algorithm=JWT_ALGORITHM,
-    )
-
-
 def current_user(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
@@ -113,11 +71,7 @@ def current_user(
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentication required")
     try:
-        payload = jwt.decode(
-            authorization.removeprefix("Bearer "),
-            JWT_SECRET,
-            algorithms=[JWT_ALGORITHM],
-        )
+        payload = decode_token(authorization.removeprefix("Bearer "))
         user = db.get(User, int(payload["sub"]))
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         user = None
@@ -164,8 +118,7 @@ def cart_response(cart: Cart) -> CartResponse:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    ensure_compatibility_columns()
+    init_schema()
     if SERVICE_ROLE in {"all", "catalog"}:
         with Session(engine) as db:
             seed_products(db)
@@ -189,21 +142,33 @@ if SERVICE_ROLE in {"all", "identity"}:
 
     @app.post("/auth/signup", response_model=AuthResponse, status_code=201)
     def signup(data: SignupRequest, db: Session = Depends(get_db)):
-        email = data.email.strip().lower()
-        if db.scalar(select(User).where(User.email == email)) is not None:
-            raise HTTPException(status_code=409, detail="An account with this email already exists")
-        user = User(email=email, full_name=data.full_name.strip(), password_hash=hash_password(data.password))
+        user = User(
+            email=data.email,
+            full_name=data.full_name,
+            password_hash=hash_password(data.password),
+        )
         db.add(user)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # The unique index on users.email is the source of truth; checking
+            # first would still let two simultaneous signups both pass.
+            db.rollback()
+            raise HTTPException(status_code=409, detail="An account with this email already exists")
         db.refresh(user)
-        return AuthResponse(access_token=issue_token(user), user=user)
+        return AuthResponse(access_token=issue_token(user.id, user.email), user=user)
 
     @app.post("/auth/login", response_model=AuthResponse)
     def login(data: LoginRequest, db: Session = Depends(get_db)):
-        user = db.scalar(select(User).where(User.email == data.email.strip().lower()))
-        if user is None or not verify_password(data.password, user.password_hash):
+        user = db.scalar(select(User).where(User.email == data.email))
+        # Always run one password verification so response time does not reveal
+        # whether the email is registered.
+        password_ok = verify_password(
+            data.password, user.password_hash if user else DUMMY_PASSWORD_HASH
+        )
+        if user is None or not password_ok:
             raise HTTPException(status_code=401, detail="Email or password is incorrect")
-        return AuthResponse(access_token=issue_token(user), user=user)
+        return AuthResponse(access_token=issue_token(user.id, user.email), user=user)
 
     @app.get("/auth/me", response_model=UserResponse)
     def me(user: User = Depends(current_user)):
