@@ -1,28 +1,39 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HiAdjustments, HiX } from 'react-icons/hi';
-import { products, categories } from '../data/products';
 import ProductCard from '../components/product/ProductCard';
+import useProducts from '../hooks/useProducts';
 
 const sortOptions = [
   { value: 'featured', label: 'Featured' },
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
-  { value: 'rating', label: 'Highest Rated' },
-  { value: 'newest', label: 'Newest' },
 ];
 
 export default function Products() {
+  const { products, loading, error, retry } = useProducts();
   const [searchParams] = useSearchParams();
   const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'All');
   const [sort, setSort] = useState('featured');
   const [priceRange, setPriceRange] = useState([0, 4000]);
   const [showFilters, setShowFilters] = useState(false);
   const search = searchParams.get('search') || '';
+  const maxPrice = useMemo(
+    () => Math.max(4000, ...products.map(product => Math.ceil(product.price / 50) * 50)),
+    [products],
+  );
+  const categories = useMemo(
+    () => ['All', ...new Set(products.map(product => product.category))],
+    [products],
+  );
+
+  useEffect(() => {
+    setPriceRange([0, maxPrice]);
+  }, [maxPrice]);
 
   useEffect(() => {
     const cat = searchParams.get('category');
-    if (cat) setActiveCategory(cat);
+    setActiveCategory(cat || 'All');
   }, [searchParams]);
 
   const filtered = useMemo(() => {
@@ -36,7 +47,6 @@ export default function Products() {
     list = list.filter(p => p.price >= priceRange[0] && p.price <= priceRange[1]);
     if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
     else if (sort === 'price-desc') list.sort((a, b) => b.price - a.price);
-    else if (sort === 'rating') list.sort((a, b) => b.rating - a.rating);
     return list;
   }, [activeCategory, sort, priceRange, search]);
 
@@ -81,17 +91,17 @@ export default function Products() {
               {/* Price Range */}
               <div>
                 <h3 className="font-semibold text-ink text-sm mb-3">Max Price: <span className="text-primary-500">${priceRange[1].toLocaleString()}</span></h3>
-                <input type="range" min="0" max="4000" step="50"
+                <input type="range" min="0" max={maxPrice} step="50"
                   value={priceRange[1]}
                   onChange={e => setPriceRange([0, Number(e.target.value)])}
                   className="w-full accent-primary-500" />
                 <div className="flex justify-between text-xs text-gray-400 mt-1">
-                  <span>$0</span><span>$4,000</span>
+                  <span>$0</span><span>${maxPrice.toLocaleString()}</span>
                 </div>
               </div>
 
               {/* Reset */}
-              <button onClick={() => { setActiveCategory('All'); setPriceRange([0, 4000]); setSort('featured'); }}
+              <button onClick={() => { setActiveCategory('All'); setPriceRange([0, maxPrice]); setSort('featured'); }}
                 className="w-full btn-secondary text-sm py-2">
                 Reset Filters
               </button>
@@ -133,7 +143,7 @@ export default function Products() {
                 </div>
                 <div>
                   <p className="text-sm text-gray-500 mb-2">Max Price: <strong>${priceRange[1].toLocaleString()}</strong></p>
-                  <input type="range" min="0" max="4000" step="50" value={priceRange[1]}
+                  <input type="range" min="0" max={maxPrice} step="50" value={priceRange[1]}
                     onChange={e => setPriceRange([0, Number(e.target.value)])}
                     className="w-full accent-primary-500" />
                 </div>
@@ -141,15 +151,15 @@ export default function Products() {
             )}
 
             {/* Active Filters */}
-            {(activeCategory !== 'All' || priceRange[1] < 4000 || search) && (
+            {(activeCategory !== 'All' || priceRange[1] < maxPrice || search) && (
               <div className="flex flex-wrap gap-2 mb-5">
                 {activeCategory !== 'All' && (
                   <span className="badge bg-primary-50 text-primary-600 gap-1 cursor-pointer" onClick={() => setActiveCategory('All')}>
                     {activeCategory} <HiX className="w-3 h-3" />
                   </span>
                 )}
-                {priceRange[1] < 4000 && (
-                  <span className="badge bg-primary-50 text-primary-600 gap-1 cursor-pointer" onClick={() => setPriceRange([0, 4000])}>
+                {priceRange[1] < maxPrice && (
+                  <span className="badge bg-primary-50 text-primary-600 gap-1 cursor-pointer" onClick={() => setPriceRange([0, maxPrice])}>
                     Under ${priceRange[1].toLocaleString()} <HiX className="w-3 h-3" />
                   </span>
                 )}
@@ -160,7 +170,15 @@ export default function Products() {
             )}
 
             {/* Grid */}
-            {filtered.length > 0 ? (
+            {loading ? (
+              <p className="text-center py-20 text-gray-400">Loading products...</p>
+            ) : error ? (
+              <div className="text-center py-20">
+                <h3 className="font-semibold text-ink mb-2">Could not load products</h3>
+                <p className="text-gray-400 text-sm mb-4">{error}</p>
+                <button onClick={retry} className="btn-primary text-sm">Try Again</button>
+              </div>
+            ) : filtered.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
               </div>
@@ -169,7 +187,7 @@ export default function Products() {
                 <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl">🔍</div>
                 <h3 className="font-semibold text-ink mb-2">No products found</h3>
                 <p className="text-gray-400 text-sm mb-4">Try adjusting your filters</p>
-                <button onClick={() => { setActiveCategory('All'); setPriceRange([0, 4000]); }}
+                <button onClick={() => { setActiveCategory('All'); setPriceRange([0, maxPrice]); }}
                   className="btn-primary text-sm">Clear Filters</button>
               </div>
             )}

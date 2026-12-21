@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { HiOutlineUser, HiOutlineTruck, HiCheck } from 'react-icons/hi';
+import { HiOutlineUser, HiOutlineTruck } from 'react-icons/hi';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import { getOrders, getStageIndex, STAGES } from '../utils/orders';
+import { getOrdersRequest } from '../api';
 
 function ProfileForm() {
   const { user, updateProfile } = useAuth();
@@ -63,98 +63,76 @@ function ProfileForm() {
   );
 }
 
-function Tracker({ stageIdx }) {
-  return (
-    <ol className="space-y-0">
-      {STAGES.map((s, i) => {
-        const done = i <= stageIdx;
-        const current = i === stageIdx;
-        return (
-          <li key={s.label} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0
-                ${done ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-300'}
-                ${current && stageIdx < STAGES.length - 1 ? 'ring-4 ring-primary-100' : ''}`}>
-                {done ? <HiCheck className="w-3.5 h-3.5" /> : i + 1}
-              </div>
-              {i < STAGES.length - 1 && <div className={`w-0.5 flex-1 min-h-[1.5rem] ${i < stageIdx ? 'bg-primary-500' : 'bg-gray-200'}`} />}
-            </div>
-            <div className="pb-4">
-              <p className={`text-sm font-semibold ${done ? 'text-ink' : 'text-gray-300'}`}>{s.label}</p>
-              {current && <p className="text-xs text-gray-400">{s.desc}</p>}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 function Orders() {
-  const { user } = useAuth();
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick(n => n + 1), 15000); // refresh tracking status
-    return () => clearInterval(t);
-  }, []);
+  const { token } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const orders = getOrders(user.id);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getOrdersRequest(token)
+      .then(data => { if (!cancelled) setOrders(data); })
+      .catch(err => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [refreshKey, token]);
+
+  if (loading) return <p className="card p-10 text-center text-gray-400">Loading orders...</p>;
+
+  if (error) return (
+    <div className="card p-10 text-center">
+      <h2 className="text-lg font-display font-bold text-ink mb-2">Could not load orders</h2>
+      <p className="text-gray-400 text-sm mb-5">{error}</p>
+      <button onClick={() => setRefreshKey(key => key + 1)} className="btn-primary">Try Again</button>
+    </div>
+  );
 
   if (orders.length === 0) return (
     <div className="card p-10 text-center">
       <div className="text-5xl mb-3">📦</div>
       <h2 className="text-lg font-display font-bold text-ink mb-1">No orders yet</h2>
-      <p className="text-gray-400 text-sm mb-5">Orders you place will appear here so you can track them.</p>
+      <p className="text-gray-400 text-sm mb-5">Orders you create will appear here with their current status.</p>
       <Link to="/products" className="btn-primary">Browse Products</Link>
     </div>
   );
 
   return (
     <div className="space-y-5">
-      {orders.map(order => {
-        const idx = getStageIndex(order);
-        const delivered = idx === STAGES.length - 1;
-        return (
+      {orders.map(order => (
           <div key={order.id} className="card p-5">
             <div className="flex flex-wrap items-start justify-between gap-2 mb-4 pb-4 border-b border-gray-100">
               <div>
                 <p className="text-xs text-gray-400">Order</p>
                 <p className="font-bold text-ink">{order.id}</p>
-                <p className="text-xs text-gray-400 mt-0.5">{new Date(order.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleString()}</p>
               </div>
               <div className="text-right">
-                <span className={`badge ${delivered ? 'bg-emerald-100 text-emerald-600' : 'bg-primary-50 text-primary-600'}`}>
-                  {STAGES[idx].label}
+                <span className="badge bg-primary-50 text-primary-600">
+                  {order.status.replace(/_/g, ' ')}
                 </span>
-                <p className="font-bold text-ink mt-1">${order.totals.grandTotal.toFixed(2)}</p>
+                <p className="font-bold text-ink mt-1">${Number(order.total).toFixed(2)}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <div className="space-y-2 mb-4">
-                  {order.items.map((item, n) => (
-                    <div key={n} className="flex gap-3 items-center">
-                      <img src={item.image} alt={item.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-ink truncate">{item.name}</p>
-                        <p className="text-xs text-gray-400">Qty {item.qty}{item.selectedColor ? ` · ${item.selectedColor}` : ''}</p>
-                      </div>
-                      <p className="text-sm font-medium text-ink">${(item.price * item.qty).toLocaleString()}</p>
-                    </div>
-                  ))}
+            <div className="space-y-2">
+              {order.items.map((item, index) => (
+                <div key={`${item.product_id}-${index}`} className="flex gap-3 items-center">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink truncate">{item.product_name}</p>
+                    <p className="text-xs text-gray-400">Qty {item.quantity}</p>
+                  </div>
+                  <p className="text-sm font-medium text-ink">
+                    ${(Number(item.unit_price) * item.quantity).toFixed(2)}
+                  </p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-xl text-xs text-gray-500">
-                  <p className="font-semibold text-ink mb-0.5">Shipping to</p>
-                  {order.shipping.firstName} {order.shipping.lastName}<br />
-                  {order.shipping.address}, {order.shipping.city} {order.shipping.zip}
-                </div>
-              </div>
-              <Tracker stageIdx={idx} />
+              ))}
             </div>
           </div>
-        );
-      })}
+      ))}
     </div>
   );
 }

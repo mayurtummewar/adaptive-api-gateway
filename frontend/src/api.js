@@ -56,3 +56,54 @@ export const loginRequest = (email, password) =>
   request('/auth/login', { method: 'POST', body: { email, password } });
 
 export const meRequest = (token) => request('/auth/me', { token });
+
+export const normalizeProduct = (product) => ({
+  ...product,
+  price: Number(product.price),
+  image: product.image_url,
+  stock: product.stock_quantity,
+  originalPrice: null,
+  rating: null,
+  reviews: null,
+  badge: null,
+  specs: {},
+  colors: [],
+});
+
+export const getProductsRequest = async () =>
+  (await request('/products')).map(normalizeProduct);
+
+const normalizeCart = (cart) => ({
+  items: cart.items.map(({ product, quantity }) => ({
+    ...normalizeProduct(product),
+    key: product.id,
+    qty: quantity,
+  })),
+  total: Number(cart.total),
+});
+
+export const getCartRequest = async (token) =>
+  normalizeCart(await request('/cart', { token }));
+
+export const addCartItemRequest = async (productId, quantity, token) =>
+  normalizeCart(await request('/cart/items', {
+    method: 'POST',
+    body: { product_id: productId, quantity },
+    token,
+  }));
+
+export const updateCartItemRequest = async (productId, quantity, token) =>
+  normalizeCart(await request(`/cart/items/${productId}`, {
+    method: 'PATCH',
+    body: { quantity },
+    token,
+  }));
+
+export const removeCartItemRequest = async (productId, token) =>
+  normalizeCart(await request(`/cart/items/${productId}`, { method: 'DELETE', token }));
+
+export const createOrderRequest = (token) =>
+  request('/orders', { method: 'POST', token });
+
+export const getOrdersRequest = (token) =>
+  request('/orders', { token });

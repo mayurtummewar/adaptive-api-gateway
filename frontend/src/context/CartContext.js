@@ -1,45 +1,91 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
+import {
+  addCartItemRequest,
+  getCartRequest,
+  removeCartItemRequest,
+  updateCartItemRequest,
+} from '../api';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
+  const { user, token, loading: authLoading } = useAuth();
   const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem('techmart_cart');
-    if (stored) setItems(JSON.parse(stored));
+    localStorage.removeItem('techmart_cart');
+    localStorage.removeItem('techmart_orders');
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('techmart_cart', JSON.stringify(items));
-  }, [items]);
+    if (authLoading) return undefined;
+    if (!user || !token) {
+      setItems([]);
+      setTotal(0);
+      setError(null);
+      setLoading(false);
+      return undefined;
+    }
 
-  const addItem = (product, color = null) => {
-    setItems(prev => {
-      const key = `${product.id}-${color}`;
-      const existing = prev.find(i => i.key === key);
-      if (existing) {
-        return prev.map(i => i.key === key ? { ...i, qty: i.qty + 1 } : i);
-      }
-      return [...prev, { ...product, key, selectedColor: color, qty: 1 }];
-    });
+    let cancelled = false;
+    setItems([]);
+    setTotal(0);
+    setLoading(true);
+    setError(null);
+    getCartRequest(token)
+      .then(cart => {
+        if (cancelled) return;
+        setItems(cart.items);
+        setTotal(cart.total);
+      })
+      .catch(err => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [authLoading, token, user]);
+
+  const applyCartRequest = async (request) => {
+    try {
+      const cart = await request;
+      setItems(cart.items);
+      setTotal(cart.total);
+      setError(null);
+      return true;
+    } catch (err) {
+      toast.error(err.message);
+      return false;
+    }
   };
 
-  const removeItem = (key) => setItems(prev => prev.filter(i => i.key !== key));
+  const addItem = (product, quantity = 1) =>
+    applyCartRequest(addCartItemRequest(product.id, quantity, token));
 
-  const updateQty = (key, qty) => {
-    if (qty < 1) return removeItem(key);
-    setItems(prev => prev.map(i => i.key === key ? { ...i, qty } : i));
+  const removeItem = (productId) =>
+    applyCartRequest(removeCartItemRequest(productId, token));
+
+  const updateQty = (productId, quantity) =>
+    quantity < 1
+      ? removeItem(productId)
+      : applyCartRequest(updateCartItemRequest(productId, quantity, token));
+
+  const clearCart = () => {
+    setItems([]);
+    setTotal(0);
   };
-
-  const clearCart = () => setItems([]);
-
-  const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
   const count = items.reduce((sum, i) => sum + i.qty, 0);
 
   return (
-    <CartContext.Provider value={{ items, isOpen, setIsOpen, addItem, removeItem, updateQty, clearCart, total, count }}>
+    <CartContext.Provider value={{ items, isOpen, setIsOpen, addItem, removeItem, updateQty, clearCart, total, count, loading, error }}>
       {children}
     </CartContext.Provider>
   );
