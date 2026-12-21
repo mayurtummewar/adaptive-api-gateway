@@ -18,16 +18,11 @@ const badgeColors = {
 export default function ProductCard({ product, index = 0 }) {
   const { addItem } = useCart();
   const [wished, setWished] = useState(false);
-  const discount = product.originalPrice > product.price
-    ? Math.round((1 - product.price / product.originalPrice) * 100)
-    : 0;
-  const outOfStock = product.stock < 1;
+  const discount = Math.round((1 - product.price / product.originalPrice) * 100);
 
-  const handleAdd = async (e) => {
+  const handleAdd = (e) => {
     e.preventDefault();
-    if (outOfStock) return;
-    const added = await addItem(product);
-    if (!added) return;
+    addItem(product, product.colors?.[0] || null);
     toast.success(`${product.name} added to cart!`, {
       icon: '🛍️',
       style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif', fontSize: '14px' },
@@ -40,10 +35,8 @@ export default function ProductCard({ product, index = 0 }) {
       style={{ animationDelay: `${index * 60}ms`, animationFillMode: 'both' }}>
       {/* Image */}
       <div className="relative aspect-square overflow-hidden bg-gray-50">
-        {product.image && (
-          <img src={product.image} alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-        )}
+        <img src={product.image} alt={product.name}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         
         {/* Badge */}
         {product.badge && (
@@ -69,9 +62,9 @@ export default function ProductCard({ product, index = 0 }) {
 
         {/* Add to Cart */}
         <div className="absolute bottom-3 left-3 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200">
-          <button onClick={handleAdd} disabled={outOfStock}
-            className="flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-md transition-colors duration-200 disabled:opacity-60">
-            <HiOutlineShoppingCart className="w-3.5 h-3.5" /> {outOfStock ? 'Out of Stock' : 'Add to Cart'}
+          <button onClick={handleAdd}
+            className="flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-md transition-colors duration-200">
+            <HiOutlineShoppingCart className="w-3.5 h-3.5" /> Add to Cart
           </button>
         </div>
       </div>
@@ -84,29 +77,25 @@ export default function ProductCard({ product, index = 0 }) {
         </h3>
 
         {/* Rating */}
-        {product.rating != null && product.reviews != null && (
-          <div className="flex items-center gap-1.5 mb-3">
-            <div className="flex items-center gap-0.5">
-              {[...Array(5)].map((_, i) => (
-                <HiStar key={i} className={`w-3.5 h-3.5 ${i < Math.floor(product.rating) ? 'text-amber-400' : 'text-gray-200'}`} />
-              ))}
-            </div>
-            <span className="text-xs text-gray-400">({product.reviews.toLocaleString()})</span>
+        <div className="flex items-center gap-1.5 mb-3">
+          <div className="flex items-center gap-0.5">
+            {[...Array(5)].map((_, i) => (
+              <HiStar key={i} className={`w-3.5 h-3.5 ${i < Math.floor(product.rating) ? 'text-amber-400' : 'text-gray-200'}`} />
+            ))}
           </div>
-        )}
+          <span className="text-xs text-gray-400">({product.reviews.toLocaleString()})</span>
+        </div>
 
         {/* Price */}
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-2">
             <span className="font-bold text-ink text-base">${product.price.toLocaleString()}</span>
-            {product.originalPrice != null && product.originalPrice > product.price && (
+            {product.originalPrice > product.price && (
               <span className="text-gray-300 text-xs line-through">${product.originalPrice.toLocaleString()}</span>
             )}
           </div>
           {product.stock <= 5 && (
-            <span className="text-xs text-red-500 font-medium">
-              {outOfStock ? 'Out of stock' : `Only ${product.stock} left`}
-            </span>
+            <span className="text-xs text-red-500 font-medium">Only {product.stock} left</span>
           )}
         </div>
       </div>

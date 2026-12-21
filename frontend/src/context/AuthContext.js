@@ -17,19 +17,16 @@ const readExtras = (userId) => {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
 
   const clearSession = () => {
     localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
     setUser(null);
   };
 
   const saveSession = (token, serverUser) => {
     const next = { ...readExtras(serverUser.id), ...fromServer(serverUser) };
     localStorage.setItem(TOKEN_KEY, token);
-    setToken(token);
     setUser(next);
     return next;
   };
@@ -78,7 +75,7 @@ export function AuthProvider({ children }) {
   const logout = () => clearSession();
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, register, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, register, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );
