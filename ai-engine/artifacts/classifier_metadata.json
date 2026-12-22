@@ -1,5 +1,6 @@
 {
   "model": "random-forest-v1",
+  "scikit_learn_version": "1.9.1",
   "features": [
     "path_length",
     "query_length",

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HiAdjustments, HiX } from 'react-icons/hi';
 import ProductCard from '../components/product/ProductCard';
@@ -11,44 +11,80 @@ const sortOptions = [
 ];
 
 export default function Products() {
-  const { products, loading, error, retry } = useProducts();
-  const [searchParams] = useSearchParams();
-  const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'All');
-  const [sort, setSort] = useState('featured');
-  const [priceRange, setPriceRange] = useState([0, 4000]);
-  const [showFilters, setShowFilters] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('search') || '';
-  const maxPrice = useMemo(
-    () => Math.max(4000, ...products.map(product => Math.ceil(product.price / 50) * 50)),
-    [products],
-  );
-  const categories = useMemo(
-    () => ['All', ...new Set(products.map(product => product.category))],
-    [products],
-  );
+  const activeCategory = searchParams.get('category') || 'All';
+  const requestedPage = Number(searchParams.get('page'));
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const sort = ['price-asc', 'price-desc'].includes(searchParams.get('sort'))
+    ? searchParams.get('sort')
+    : 'featured';
+  const minPriceFilter = searchParams.get('min_price') || undefined;
+  const maxPriceFilter = searchParams.get('max_price') || undefined;
+  const {
+    products,
+    total,
+    totalPages,
+    categories,
+    maxPrice: catalogMaxPrice,
+    loading,
+    error,
+    retry,
+  } = useProducts({
+    search,
+    category: activeCategory === 'All' ? undefined : activeCategory,
+    min_price: minPriceFilter,
+    max_price: maxPriceFilter,
+    page,
+    page_size: 12,
+    sort,
+  });
+  const sliderMin = 0;
+  const sliderMax = Math.max(sliderMin + 50, Math.ceil(catalogMaxPrice / 50) * 50);
+  const minPrice = Math.min(sliderMax, Math.max(sliderMin, Number(minPriceFilter || sliderMin)));
+  const maxPrice = Math.min(sliderMax, Math.max(sliderMin, Number(maxPriceFilter || sliderMax)));
+  const [showFilters, setShowFilters] = React.useState(false);
 
-  useEffect(() => {
-    setPriceRange([0, maxPrice]);
-  }, [maxPrice]);
+  const updateParams = (updates) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value == null || value === '') next.delete(key);
+      else next.set(key, String(value));
+    });
+    next.delete('page');
+    setSearchParams(next);
+  };
 
-  useEffect(() => {
-    const cat = searchParams.get('category');
-    setActiveCategory(cat || 'All');
-  }, [searchParams]);
+  const changePage = (nextPage) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextPage <= 1) next.delete('page');
+    else next.set('page', String(nextPage));
+    setSearchParams(next);
+  };
 
-  const filtered = useMemo(() => {
-    let list = [...products];
-    if (activeCategory !== 'All') list = list.filter(p => p.category === activeCategory);
-    if (search) list = list.filter(p =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.brand.toLowerCase().includes(search.toLowerCase()) ||
-      p.description.toLowerCase().includes(search.toLowerCase())
-    );
-    list = list.filter(p => p.price >= priceRange[0] && p.price <= priceRange[1]);
-    if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
-    else if (sort === 'price-desc') list.sort((a, b) => b.price - a.price);
-    return list;
-  }, [activeCategory, sort, priceRange, search]);
+  const setMinPrice = (value) => {
+    const nextMin = Number(value);
+    updateParams({
+      min_price: nextMin > sliderMin ? nextMin : null,
+      max_price: nextMin > maxPrice ? nextMin : maxPriceFilter,
+    });
+  };
+
+  const setMaxPrice = (value) => {
+    const nextMax = Number(value);
+    updateParams({
+      min_price: nextMax < minPrice ? nextMax : minPriceFilter,
+      max_price: nextMax < sliderMax ? nextMax : null,
+    });
+  };
+  const setCategory = (value) => updateParams({ category: value === 'All' ? null : value });
+  const clearPriceFilters = () => updateParams({ min_price: null, max_price: null });
+  const resetFilters = () => updateParams({
+    category: null,
+    min_price: null,
+    max_price: null,
+    sort: null,
+  });
 
   return (
     <div className="min-h-screen pt-20">
@@ -58,14 +94,14 @@ export default function Products() {
           {search ? (
             <div>
               <h1 className="section-title mb-1">Search: "{search}"</h1>
-              <p className="text-gray-400">{filtered.length} results found</p>
+              <p className="text-gray-400">{loading ? 'Loading results...' : `${total} results found`}</p>
             </div>
           ) : (
             <div>
               <h1 className="section-title mb-1">
                 {activeCategory === 'All' ? 'All Products' : activeCategory}
               </h1>
-              <p className="text-gray-400">{filtered.length} products</p>
+              <p className="text-gray-400">{loading ? 'Loading products...' : `${total} products`}</p>
             </div>
           )}
         </div>
@@ -79,7 +115,7 @@ export default function Products() {
                 <h3 className="font-semibold text-ink text-sm mb-3">Categories</h3>
                 <div className="space-y-1">
                   {categories.map(cat => (
-                    <button key={cat} onClick={() => setActiveCategory(cat)}
+                    <button key={cat} onClick={() => setCategory(cat)}
                       className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors duration-200 font-medium
                         ${activeCategory === cat ? 'bg-primary-50 text-primary-600' : 'text-gray-500 hover:text-ink hover:bg-gray-50'}`}>
                       {cat}
@@ -89,19 +125,24 @@ export default function Products() {
               </div>
 
               {/* Price Range */}
-              <div>
-                <h3 className="font-semibold text-ink text-sm mb-3">Max Price: <span className="text-primary-500">${priceRange[1].toLocaleString()}</span></h3>
-                <input type="range" min="0" max={maxPrice} step="50"
-                  value={priceRange[1]}
-                  onChange={e => setPriceRange([0, Number(e.target.value)])}
-                  className="w-full accent-primary-500" />
-                <div className="flex justify-between text-xs text-gray-400 mt-1">
-                  <span>$0</span><span>${maxPrice.toLocaleString()}</span>
-                </div>
+              <div className="space-y-4">
+                <h3 className="font-semibold text-ink text-sm">Price range</h3>
+                <label className="block text-xs text-gray-500">
+                  Minimum: ${minPrice.toLocaleString()}
+                  <input type="range" min={sliderMin} max={sliderMax} step="1"
+                    value={minPrice} onChange={e => setMinPrice(e.target.value)}
+                    className="w-full accent-primary-500 mt-2" />
+                </label>
+                <label className="block text-xs text-gray-500">
+                  Maximum: ${maxPrice.toLocaleString()}
+                  <input type="range" min={sliderMin} max={sliderMax} step="1"
+                    value={maxPrice} onChange={e => setMaxPrice(e.target.value)}
+                    className="w-full accent-primary-500 mt-2" />
+                </label>
               </div>
 
               {/* Reset */}
-              <button onClick={() => { setActiveCategory('All'); setPriceRange([0, maxPrice]); setSort('featured'); }}
+              <button onClick={resetFilters}
                 className="w-full btn-secondary text-sm py-2">
                 Reset Filters
               </button>
@@ -118,7 +159,7 @@ export default function Products() {
               </button>
               <div className="flex items-center gap-2 ml-auto">
                 <span className="text-sm text-gray-400 hidden sm:block">Sort by:</span>
-                <select value={sort} onChange={e => setSort(e.target.value)}
+                <select value={sort} onChange={e => updateParams({ sort: e.target.value === 'featured' ? null : e.target.value })}
                   className="text-sm border border-gray-200 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 font-medium text-ink">
                   {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
@@ -134,34 +175,47 @@ export default function Products() {
                 </div>
                 <div className="flex flex-wrap gap-2 mb-4">
                   {categories.map(cat => (
-                    <button key={cat} onClick={() => setActiveCategory(cat)}
+                    <button key={cat} onClick={() => setCategory(cat)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
                         ${activeCategory === cat ? 'bg-primary-500 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>
                       {cat}
                     </button>
                   ))}
                 </div>
-                <div>
-                  <p className="text-sm text-gray-500 mb-2">Max Price: <strong>${priceRange[1].toLocaleString()}</strong></p>
-                  <input type="range" min="0" max={maxPrice} step="50" value={priceRange[1]}
-                    onChange={e => setPriceRange([0, Number(e.target.value)])}
-                    className="w-full accent-primary-500" />
+                <div className="space-y-3">
+                  <label className="block text-sm text-gray-500">
+                    Minimum: <strong>${minPrice.toLocaleString()}</strong>
+                    <input type="range" min={sliderMin} max={sliderMax} step="1" value={minPrice}
+                      onChange={e => setMinPrice(e.target.value)}
+                      className="w-full accent-primary-500 mt-2" />
+                  </label>
+                  <label className="block text-sm text-gray-500">
+                    Maximum: <strong>${maxPrice.toLocaleString()}</strong>
+                    <input type="range" min={sliderMin} max={sliderMax} step="1" value={maxPrice}
+                      onChange={e => setMaxPrice(e.target.value)}
+                      className="w-full accent-primary-500 mt-2" />
+                  </label>
                 </div>
               </div>
             )}
 
             {/* Active Filters */}
-            {(activeCategory !== 'All' || priceRange[1] < maxPrice || search) && (
+            {(activeCategory !== 'All' || minPriceFilter || maxPriceFilter || search) && (
               <div className="flex flex-wrap gap-2 mb-5">
                 {activeCategory !== 'All' && (
-                  <span className="badge bg-primary-50 text-primary-600 gap-1 cursor-pointer" onClick={() => setActiveCategory('All')}>
+                  <button className="badge bg-primary-50 text-primary-600 gap-1" onClick={() => setCategory('All')}>
                     {activeCategory} <HiX className="w-3 h-3" />
-                  </span>
+                  </button>
                 )}
-                {priceRange[1] < maxPrice && (
-                  <span className="badge bg-primary-50 text-primary-600 gap-1 cursor-pointer" onClick={() => setPriceRange([0, maxPrice])}>
-                    Under ${priceRange[1].toLocaleString()} <HiX className="w-3 h-3" />
-                  </span>
+                {minPriceFilter && (
+                  <button className="badge bg-primary-50 text-primary-600 gap-1" onClick={clearPriceFilters}>
+                    From ${minPrice.toLocaleString()} <HiX className="w-3 h-3" />
+                  </button>
+                )}
+                {maxPriceFilter && (
+                  <button className="badge bg-primary-50 text-primary-600 gap-1" onClick={clearPriceFilters}>
+                    Up to ${maxPrice.toLocaleString()} <HiX className="w-3 h-3" />
+                  </button>
                 )}
                 {search && (
                   <span className="badge bg-primary-50 text-primary-600">Search: "{search}"</span>
@@ -178,17 +232,26 @@ export default function Products() {
                 <p className="text-gray-400 text-sm mb-4">{error}</p>
                 <button onClick={retry} className="btn-primary text-sm">Try Again</button>
               </div>
-            ) : filtered.length > 0 ? (
+            ) : products.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+                {products.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
               </div>
             ) : (
               <div className="text-center py-20">
                 <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl">🔍</div>
                 <h3 className="font-semibold text-ink mb-2">No products found</h3>
                 <p className="text-gray-400 text-sm mb-4">Try adjusting your filters</p>
-                <button onClick={() => { setActiveCategory('All'); setPriceRange([0, maxPrice]); }}
+                <button onClick={resetFilters}
                   className="btn-primary text-sm">Clear Filters</button>
+              </div>
+            )}
+            {!loading && !error && totalPages > 1 && (
+              <div className="flex items-center justify-center gap-4 mt-8">
+                <button disabled={page <= 1} onClick={() => changePage(page - 1)}
+                  className="btn-secondary text-sm disabled:opacity-50">Previous</button>
+                <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
+                <button disabled={page >= totalPages} onClick={() => changePage(page + 1)}
+                  className="btn-secondary text-sm disabled:opacity-50">Next</button>
               </div>
             )}
           </div>

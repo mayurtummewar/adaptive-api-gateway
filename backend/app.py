@@ -1,10 +1,12 @@
+import math
 import os
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from typing import Literal
 
 import jwt
-from fastapi import Depends, FastAPI, Header, HTTPException
-from sqlalchemy import select
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -17,6 +19,8 @@ from schemas import (
     CartResponse,
     LoginRequest,
     OrderResponse,
+    ProductFacetsResponse,
+    ProductPageResponse,
     ProductCreate,
     ProductResponse,
     SignupRequest,
@@ -177,9 +181,75 @@ if SERVICE_ROLE in {"all", "identity"}:
 
 if SERVICE_ROLE in {"all", "catalog"}:
 
-    @app.get("/products", response_model=list[ProductResponse])
-    def get_products(db: Session = Depends(get_db)):
-        return db.scalars(select(Product).order_by(Product.id)).all()
+    @app.get("/products", response_model=ProductPageResponse)
+    def get_products(
+        search: str | None = Query(default=None, max_length=100),
+        category: str | None = Query(default=None, max_length=100),
+        min_price: Decimal | None = Query(default=None, ge=0),
+        max_price: Decimal | None = Query(default=None, ge=0),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=12, ge=1, le=50),
+        sort: Literal["featured", "price-asc", "price-desc"] = "featured",
+        db: Session = Depends(get_db),
+    ):
+        if min_price is not None and max_price is not None and min_price > max_price:
+            raise HTTPException(status_code=422, detail="min_price must not exceed max_price")
+
+        filters = []
+        if search and search.strip():
+            escaped_search = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pattern = f"%{escaped_search}%"
+            filters.append(or_(
+                Product.name.ilike(pattern, escape="\\"),
+                Product.brand.ilike(pattern, escape="\\"),
+                Product.description.ilike(pattern, escape="\\"),
+            ))
+        if category and category.strip():
+            filters.append(Product.category == category.strip())
+        if min_price is not None:
+            filters.append(Product.price >= min_price)
+        if max_price is not None:
+            filters.append(Product.price <= max_price)
+
+        total = db.scalar(select(func.count(Product.id)).where(*filters)) or 0
+        ordering = {
+            "featured": (Product.id.asc(),),
+            "price-asc": (Product.price.asc(), Product.id.asc()),
+            "price-desc": (Product.price.desc(), Product.id.asc()),
+        }[sort]
+        items = db.scalars(
+            select(Product)
+            .where(*filters)
+            .order_by(*ordering)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+        return ProductPageResponse(
+            items=items,
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=math.ceil(total / page_size),
+        )
+
+    @app.get("/products/facets", response_model=ProductFacetsResponse)
+    def get_product_facets(db: Session = Depends(get_db)):
+        categories = db.scalars(
+            select(Product.category).distinct().order_by(Product.category)
+        ).all()
+        min_price, max_price = db.execute(
+            select(func.min(Product.price), func.max(Product.price))
+        ).one()
+        return ProductFacetsResponse(
+            categories=categories,
+            min_price=min_price,
+            max_price=max_price,
+        )
 
     @app.get("/products/{product_id}", response_model=ProductResponse)
     def get_product(product_id: int, db: Session = Depends(get_db)):

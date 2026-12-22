@@ -4,6 +4,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -53,6 +54,13 @@ def load_artifacts():
 
     if metadata["features"] != FEATURES:
         raise RuntimeError("Model feature order does not match API.")
+
+    artifact_version = metadata.get("scikit_learn_version")
+    if artifact_version != sklearn.__version__:
+        raise RuntimeError(
+            "Classifier scikit-learn version mismatch: "
+            f"artifact uses {artifact_version!r}, runtime uses {sklearn.__version__!r}."
+        )
 
     model = joblib.load(ARTIFACTS / "classifier.joblib")
     rate_limit_threshold = float(metadata["rate_limit_threshold"])

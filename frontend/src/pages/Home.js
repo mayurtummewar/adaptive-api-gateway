@@ -12,9 +12,8 @@ const features = [
 ];
 
 export default function Home() {
-  const { products, loading, error, retry } = useProducts();
-  const categories = [...new Set(products.map(product => product.category))];
-  const featured = products.slice(0, 4);
+  const { products, categories, loading, error, retry } = useProducts({ page_size: 4 });
+  const featured = products;
   const heroProduct = products[0];
 
   return (
@@ -122,7 +121,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-            {categories.map((cat, i) => (
+            {categories.filter(cat => cat !== 'All').map((cat, i) => (
             <Link key={cat} to={`/products?category=${encodeURIComponent(cat)}`}
               className="card p-4 text-center hover:border-primary-200 hover:bg-primary-50 transition-all duration-200 group"
               style={{ animationDelay: `${i * 50}ms` }}>

@@ -70,8 +70,23 @@ export const normalizeProduct = (product) => ({
   colors: [],
 });
 
-export const getProductsRequest = async () =>
-  (await request('/products')).map(normalizeProduct);
+export const getProductsRequest = async (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      query.set(key, value);
+    }
+  });
+  const queryString = query.toString();
+  const suffix = queryString ? `?${queryString}` : '';
+  const result = await request(`/products${suffix}`);
+  return { ...result, items: result.items.map(normalizeProduct) };
+};
+
+export const getProductRequest = async (productId) =>
+  normalizeProduct(await request(`/products/${productId}`));
+
+export const getProductFacetsRequest = () => request('/products/facets');
 
 const normalizeCart = (cart) => ({
   items: cart.items.map(({ product, quantity }) => ({

@@ -1,6 +1,7 @@
 import {
   addCartItemRequest,
   createOrderRequest,
+  getProductFacetsRequest,
   getProductsRequest,
 } from './api';
 
@@ -18,26 +19,57 @@ afterEach(() => {
 });
 
 test('loads and adapts products from the catalog API', async () => {
-  global.fetch.mockResolvedValue(jsonResponse([{
-    id: 7,
-    name: 'Canvas Bag',
-    brand: 'Gateway',
-    description: 'Everyday bag',
-    price: '899.00',
-    category: 'Bags',
-    image_url: 'https://example.com/bag.jpg',
-    stock_quantity: 12,
-  }]));
-
-  await expect(getProductsRequest()).resolves.toEqual([expect.objectContaining({
-    id: 7,
-    price: 899,
-    image: 'https://example.com/bag.jpg',
-    stock: 12,
-  })]);
-  expect(global.fetch).toHaveBeenCalledWith('/api/products', expect.objectContaining({
-    method: 'GET',
+  global.fetch.mockResolvedValue(jsonResponse({
+    items: [{
+      id: 7,
+      name: 'Canvas Bag',
+      brand: 'Gateway',
+      description: 'Everyday bag',
+      price: '899.00',
+      category: 'Bags',
+      image_url: 'https://example.com/bag.jpg',
+      stock_quantity: 12,
+    }],
+    total: 1,
+    page: 1,
+    page_size: 12,
+    total_pages: 1,
   }));
+
+  await expect(getProductsRequest({
+    search: 'bag',
+    category: 'Bags',
+    min_price: 100,
+    max_price: 1000,
+    page: 2,
+    page_size: 6,
+    sort: 'price-asc',
+  })).resolves.toEqual(expect.objectContaining({
+    items: [expect.objectContaining({
+      id: 7,
+      price: 899,
+      image: 'https://example.com/bag.jpg',
+      stock: 12,
+    })],
+    total: 1,
+    page: 1,
+    page_size: 12,
+    total_pages: 1,
+  }));
+  expect(global.fetch).toHaveBeenCalledWith(
+    '/api/products?search=bag&category=Bags&min_price=100&max_price=1000&page=2&page_size=6&sort=price-asc',
+    expect.objectContaining({
+    method: 'GET',
+    }),
+  );
+});
+
+test('loads categories and price bounds for catalog filters', async () => {
+  const facets = { categories: ['Bags', 'Home'], min_price: '10.00', max_price: '250.00' };
+  global.fetch.mockResolvedValue(jsonResponse(facets));
+
+  await expect(getProductFacetsRequest()).resolves.toEqual(facets);
+  expect(global.fetch).toHaveBeenCalledWith('/api/products/facets', expect.any(Object));
 });
 
 test('adds cart items through the authenticated cart API', async () => {

@@ -1,19 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { HiStar, HiArrowLeft, HiOutlineShoppingCart, HiHeart } from 'react-icons/hi';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/product/ProductCard';
 import toast from 'react-hot-toast';
-import useProducts from '../hooks/useProducts';
+import { getProductRequest, getProductsRequest } from '../api';
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products, loading, error, retry } = useProducts();
-  const product = products.find(p => p.id === Number(id));
   const { addItem, setIsOpen } = useCart();
+  const [product, setProduct] = useState(null);
+  const [related, setRelated] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getProductRequest(id)
+      .then(data => {
+        if (cancelled) return;
+        setProduct(data);
+        getProductsRequest({ category: data.category, page_size: 5 })
+          .then(result => {
+            if (!cancelled) setRelated(result.items.filter(item => item.id !== data.id).slice(0, 4));
+          })
+          .catch(err => {
+            if (!cancelled) toast.error(`Could not load related products: ${err.message}`);
+          });
+      })
+      .catch(err => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [id, refreshKey]);
 
   if (loading) return (
     <div className="min-h-screen pt-28 text-center text-gray-400">Loading product...</div>
@@ -23,7 +47,7 @@ export default function ProductDetail() {
     <div className="min-h-screen pt-28 flex flex-col items-center justify-center text-center px-4">
       <h2 className="section-title mb-2">Could not load product</h2>
       <p className="text-gray-400 mb-6">{error}</p>
-      <button onClick={retry} className="btn-primary">Try Again</button>
+      <button onClick={() => setRefreshKey(key => key + 1)} className="btn-primary">Try Again</button>
     </div>
   );
 
@@ -36,7 +60,6 @@ export default function ProductDetail() {
     </div>
   );
 
-  const related = products.filter(p => p.category === product.category && p.id !== product.id).slice(0, 4);
   const discount = product.originalPrice > product.price
     ? Math.round((1 - product.price / product.originalPrice) * 100)
     : 0;

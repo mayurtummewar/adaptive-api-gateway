@@ -5,9 +5,21 @@ return function(conf, ctx)
     local uri = ngx.var.uri or "/"
     local path = string.gsub(uri, "^/api", "")
     local query_args = ngx.req.get_uri_args()
+    local catalog_query_keys = {
+        search = true,
+        category = true,
+        min_price = true,
+        max_price = true,
+        page = true,
+        page_size = true,
+        sort = true
+    }
+    local is_catalog_listing = uri == "/api/products"
     local query_count = 0
-    for _ in pairs(query_args) do
-        query_count = query_count + 1
+    for key in pairs(query_args) do
+        if not is_catalog_listing or not catalog_query_keys[key] then
+            query_count = query_count + 1
+        end
     end
     local headers = ngx.req.get_headers()
     local header_count = 0

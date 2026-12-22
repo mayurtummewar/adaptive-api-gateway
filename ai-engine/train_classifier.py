@@ -3,6 +3,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 from sklearn.ensemble import RandomForestClassifier
 
 
@@ -41,6 +42,7 @@ def main():
         json.dumps(
             {
                 "model": "random-forest-v1",
+                "scikit_learn_version": sklearn.__version__,
                 "features": FEATURES,
                 "training_samples": len(df),
                 "normal_samples": int((y == 0).sum()),

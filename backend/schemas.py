@@ -62,6 +62,20 @@ class ProductResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ProductPageResponse(BaseModel):
+    items: list[ProductResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class ProductFacetsResponse(BaseModel):
+    categories: list[str]
+    min_price: Decimal | None
+    max_price: Decimal | None
+
+
 class ProductCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     brand: str = Field(min_length=1, max_length=100)
