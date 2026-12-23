@@ -12,7 +12,7 @@ const features = [
 ];
 
 export default function Home() {
-  const { products, categories, loading, error, retry } = useProducts({ page_size: 4 });
+  const { products, total, categories, loading, error, retry } = useProducts({ page_size: 4 });
   const featured = products;
   const heroProduct = products[0];
 
@@ -45,7 +45,7 @@ export default function Home() {
 
               {/* Stats */}
               <div className="flex gap-8 mt-10 pt-8 border-t border-gray-100">
-                {[{ val: loading ? '…' : products.length, label: 'Products available' }].map(s => (
+                {[{ val: loading ? '…' : total, label: 'Products available' }].map(s => (
                   <div key={s.label}>
                     <p className="font-display text-2xl font-bold text-ink">{s.val}</p>
                     <p className="text-gray-400 text-sm">{s.label}</p>

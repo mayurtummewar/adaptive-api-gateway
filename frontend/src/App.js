@@ -49,6 +49,9 @@ function AppContent() {
           <Route path="/support/returns" element={<Support />} />
           <Route path="/support/contact" element={<Support />} />
           <Route path="/support/warranty" element={<Support />} />
+          <Route path="/legal/privacy" element={<Support />} />
+          <Route path="/legal/terms" element={<Support />} />
+          <Route path="/legal/cookies" element={<Support />} />
           <Route path="/track-order" element={<TrackOrder />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

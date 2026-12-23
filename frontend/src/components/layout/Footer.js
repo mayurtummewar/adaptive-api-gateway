@@ -17,11 +17,21 @@ export default function Footer() {
               <span className="font-display text-xl">TechMart</span>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed mb-6">
-              Your one-stop destination for premium electronics and cutting-edge gadgets.
+              Your one-stop destination for premium products and minimalist gadgets.
             </p>
             <div className="flex gap-3">
-              {[FiGithub, FiTwitter, FiInstagram].map((Icon, i) => (
-                <a key={i} href="#" className="w-9 h-9 bg-white/10 hover:bg-primary-500 rounded-lg flex items-center justify-center transition-colors duration-200">
+              {[
+                { Icon: FiGithub, href: 'https://github.com/mayurtummewar/adaptive-api-gateway', label: 'GitHub' },
+                { Icon: FiTwitter, href: 'https://twitter.com/elonmusk', label: 'Twitter' }
+              ].map(({ Icon, href, label }) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-9 h-9 bg-white/10 hover:bg-primary-500 rounded-lg flex items-center justify-center transition-colors duration-200"
+                >
                   <Icon className="w-4 h-4" />
                 </a>
               ))}
@@ -82,9 +92,9 @@ export default function Footer() {
         <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-gray-500 text-sm">© {new Date().getFullYear()} TechMart. Built with React + Tailwind CSS.</p>
           <div className="flex gap-4 text-gray-500 text-sm">
-            <a href="#" className="hover:text-white transition-colors">Privacy</a>
-            <a href="#" className="hover:text-white transition-colors">Terms</a>
-            <a href="#" className="hover:text-white transition-colors">Cookies</a>
+            <Link to="/legal/privacy" className="hover:text-white transition-colors">Privacy</Link>
+            <Link to="/legal/terms" className="hover:text-white transition-colors">Terms</Link>
+            <Link to="/legal/cookies" className="hover:text-white transition-colors">Cookies</Link>
           </div>
         </div>
       </div>

@@ -14,13 +14,11 @@ const supportContent = {
   },
   '/support/shipping': {
     title: 'Shipping Policy',
-    intro: 'Delivery details and order tracking.',
-    paragraph: 'Orders are shipped to the delivery address entered at checkout, including the apartment or unit details. Shipping is currently free. Delivery timing may vary by destination; customers can check the latest order progress at any time using the order ID provided after checkout.',
+    paragraph: 'Orders are fulfilled using the shipping information submitted at checkout, including the recipient name, contact number, street address, apartment or unit, locality, region, postal code, and country. Customers are responsible for reviewing the delivery information for accuracy before submitting an order. Shipping is currently provided at no additional charge. Fulfilment and transit times may vary according to destination, product availability, carrier capacity, and other operational conditions. An order may progress through confirmation, pickup preparation, shipment, and delivery; the latest recorded status can be reviewed using the order ID supplied at checkout. If an address needs correction or delivery is delayed, contact support and provide the order ID. A request to change an address after dispatch may not be possible.',
   },
   '/support/returns': {
     title: 'Return Policy',
-    intro: 'We want you to be happy with your purchase.',
-    paragraph: 'To request a return, contact TechMart support with your order ID and the item details. Items should be unused and include their original packaging and accessories. Return eligibility and next steps are confirmed by support. Any applicable refund will be arranged after the return is reviewed.',
+    paragraph: 'A return request must be submitted to TechMart support with the order ID, product name, and a description of the reason for return. Unless otherwise agreed by support, items must be unused and returned with their original packaging, labels, manuals, and included accessories. Return eligibility is assessed based on the product, its condition, and the circumstances of the request. Customers should obtain return instructions before sending an item; unauthorized or inadequately packaged returns may be delayed or declined. Where a return is approved, support will provide the applicable return process and explain any refund or replacement options. Any approved refund is processed after the returned item has been received and reviewed. This policy does not limit rights that may apply under local consumer protection law.',
   },
   '/support/contact': {
     title: 'Contact Us',
@@ -33,8 +31,19 @@ const supportContent = {
   },
   '/support/warranty': {
     title: 'Warranty',
-    intro: 'Warranty coverage depends on the product and its manufacturer.',
-    paragraph: 'Warranty coverage, duration, and exclusions vary by product and manufacturer. Customers should refer to the product documentation for applicable terms. For assistance, contact TechMart support with the order ID, product name, and a description of the issue.',
+    paragraph: 'Warranty coverage, duration, remedies, and exclusions are product-specific and may be provided by the manufacturer or another designated warranty provider. The applicable warranty terms are those supplied with the product or published by its manufacturer, including any requirements for proof of purchase, registration, authorized service, or proper use. Warranty coverage may exclude damage caused by accident, misuse, unauthorized modification, or normal wear, subject to the applicable terms and law. To request assistance, contact TechMart support with the order ID, product name, a description of the defect, and any relevant supporting information. TechMart can help identify the purchase and direct the customer to the applicable service process; the final coverage determination is made under the governing warranty terms.',
+  },
+  '/legal/privacy': {
+    title: 'Privacy Notice',
+    paragraph: 'TechMart processes account information, contact details, shipping information, order records, and related service data to operate the storefront, fulfil orders, provide customer support, and maintain the security of its services. Information is shared with service providers only as needed to provide those functions or comply with applicable legal obligations. Payment card details entered into the demo checkout are not transmitted to TechMart servers or retained. Customers should avoid entering real payment credentials in the demo card form. Account and order information is retained for operational, security, and legal purposes for an appropriate period. Requests concerning personal information may be submitted to support@techmart.com.',
+  },
+  '/legal/terms': {
+    title: 'Terms of Use',
+    paragraph: 'By accessing or using TechMart, customers agree to use the website lawfully and to provide accurate information when creating an account, placing an order, or requesting support. Product listings, prices, availability, and delivery estimates may be updated or corrected as information changes. An order submission is subject to acceptance, product availability, and applicable checkout validation. Customers are responsible for maintaining the confidentiality of their account credentials and for activity conducted through their account. Website content and services are provided subject to applicable law; nothing in these terms excludes rights that cannot lawfully be excluded. Questions about these terms may be directed to support@techmart.com.',
+  },
+  '/legal/cookies': {
+    title: 'Cookie Notice',
+    paragraph: 'TechMart uses browser storage and similar technologies to maintain essential application state, including authentication and user preferences, and to support the operation of the storefront. These technologies help keep a session available between page visits and allow the interface to provide account-specific functionality. Clearing browser storage may sign a customer out or reset locally retained preferences. TechMart does not use this notice to describe third-party advertising or analytics cookies. Customers can manage or clear browser storage through their browser settings; some account features may not operate correctly when essential storage is disabled.',
   },
 };
 
@@ -47,14 +56,12 @@ export default function Support() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary-600 transition-colors">← <span>TechMart home</span></Link>
         <div className="mt-5 mb-8">
-          <p className="text-sm text-primary-600 font-semibold uppercase tracking-wide mb-2">Support</p>
-          <h1 className="section-title mb-3">{page.title}</h1>
-          <p className="text-gray-500">{page.intro}</p>
+          <p className="text-xs uppercase tracking-widest text-gray-500 mb-2">TechMart / Information</p>
+          <h1 className="text-3xl font-normal text-gray-900 mb-3">{page.title}</h1>
+          {page.intro && <p className="text-sm text-gray-600">{page.intro}</p>}
         </div>
         {page.paragraph ? (
-          <section className="card p-6 sm:p-8">
-            <p className="text-gray-600 leading-8">{page.paragraph}</p>
-          </section>
+          <p className="max-w-none text-base leading-8 text-gray-800">{page.paragraph}</p>
         ) : <div className="space-y-4">
           {page.sections.map(([heading, body]) => (
             <section key={heading} className="card p-5 sm:p-6">

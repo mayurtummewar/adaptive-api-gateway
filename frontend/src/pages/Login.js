@@ -30,7 +30,7 @@ export default function Login() {
   };
 
   const loginDemo = () => {
-    setForm({ email: 'demo@techmart.com', password: 'demo123' });
+    setForm({ email: 'demo@techmart.com', password: 'demo1234' });
   };
 
   return (
@@ -89,7 +89,7 @@ export default function Login() {
           {/* Demo */}
           <div className="mt-4 p-3 bg-amber-50 border border-amber-100 rounded-xl">
             <p className="text-xs text-amber-700 font-medium mb-1.5">🧪 Demo Account</p>
-            <p className="text-xs text-amber-600 font-mono mb-2">demo@techmart.com / demo123</p>
+            <p className="text-xs text-amber-600 font-mono mb-2">demo@techmart.com / demo1234</p>
             <button onClick={loginDemo} className="text-xs text-amber-700 font-semibold underline">Fill automatically →</button>
           </div>
 
