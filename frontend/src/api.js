@@ -57,6 +57,9 @@ export const loginRequest = (email, password) =>
 
 export const meRequest = (token) => request('/auth/me', { token });
 
+export const updateProfileRequest = (profile, token) =>
+  request('/auth/me', { method: 'PATCH', body: profile, token });
+
 export const normalizeProduct = (product) => ({
   ...product,
   price: Number(product.price),
@@ -117,8 +120,11 @@ export const updateCartItemRequest = async (productId, quantity, token) =>
 export const removeCartItemRequest = async (productId, token) =>
   normalizeCart(await request(`/cart/items/${productId}`, { method: 'DELETE', token }));
 
-export const createOrderRequest = (token) =>
-  request('/orders', { method: 'POST', token });
+export const createOrderRequest = (token, checkout) =>
+  request('/orders', { method: 'POST', token, body: checkout });
 
 export const getOrdersRequest = (token) =>
   request('/orders', { token });
+
+export const trackOrderRequest = (orderId) =>
+  request(`/orders/track/${encodeURIComponent(orderId.trim())}`);

@@ -1,15 +1,25 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { ApiError, signupRequest, loginRequest, meRequest } from '../api';
+import { ApiError, signupRequest, loginRequest, meRequest, updateProfileRequest } from '../api';
 
 const AuthContext = createContext();
 
 const TOKEN_KEY = 'techmart_token';
 const profileKey = (userId) => `techmart_profile_${userId}`;
 
-// The server owns identity (id, name, email). Profile extras such as phone and
-// address are not stored server-side yet, so they stay in this browser, per user.
-const fromServer = (u) => ({ id: u.id, name: u.full_name, email: u.email, createdAt: u.created_at });
+const fromServer = (u) => ({
+  id: u.id,
+  name: u.full_name,
+  email: u.email,
+  phone: u.phone || '',
+  address: u.address || '',
+  apartment: u.apartment || '',
+  city: u.city || '',
+  region: u.region || '',
+  zip: u.postal_code || '',
+  country: u.country || '',
+  createdAt: u.created_at,
+});
 
 const readExtras = (userId) => {
   try { return JSON.parse(localStorage.getItem(profileKey(userId))) || {}; } catch { return {}; }
@@ -26,8 +36,29 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const saveSession = (token, serverUser) => {
-    const next = { ...readExtras(serverUser.id), ...fromServer(serverUser) };
+  const saveSession = async (token, initialServerUser) => {
+    let serverUser = initialServerUser;
+    const legacyExtras = readExtras(serverUser.id);
+    if (Object.keys(legacyExtras).length > 0) {
+      try {
+        serverUser = await updateProfileRequest({
+          full_name: legacyExtras.name || serverUser.full_name,
+          phone: legacyExtras.phone || null,
+          address: legacyExtras.address || null,
+          apartment: legacyExtras.apartment || null,
+          city: legacyExtras.city || null,
+          region: legacyExtras.region || null,
+          postal_code: legacyExtras.zip || null,
+          country: legacyExtras.country || null,
+        }, token);
+        localStorage.removeItem(profileKey(serverUser.id));
+      } catch (err) {
+        // Keep old local profile details usable if the updated identity service
+        // has not been deployed yet; a later login will retry this migration.
+        toast.error(`Could not sync saved profile details: ${err.message}`);
+      }
+    }
+    const next = { ...fromServer(serverUser), ...legacyExtras };
     localStorage.setItem(TOKEN_KEY, token);
     setToken(token);
     setUser(next);
@@ -43,7 +74,7 @@ export function AuthProvider({ children }) {
     }
     let cancelled = false;
     meRequest(token)
-      .then((serverUser) => { if (!cancelled) saveSession(token, serverUser); })
+      .then(async (serverUser) => { if (!cancelled) await saveSession(token, serverUser); })
       .catch((err) => {
         if (cancelled) return;
         // Only a 401 means the token is bad. Any other failure (server down, gateway
@@ -65,12 +96,34 @@ export function AuthProvider({ children }) {
     return saveSession(access_token, serverUser);
   };
 
-  // Browser-only for now: nothing here is sent to the backend. The name always
-  // comes from the server, so a name edit lasts until the next page load.
-  const updateProfile = (data) => {
-    const { password: _p, id: _i, email: _e, createdAt: _c, name: _n, ...extras } = data;
-    localStorage.setItem(profileKey(user.id), JSON.stringify({ ...readExtras(user.id), ...extras }));
-    const updated = { ...user, ...extras, ...(data.name ? { name: data.name } : {}) };
+  const updateProfile = async (data) => {
+    const serverUser = await updateProfileRequest({
+      full_name: data.name,
+      phone: data.phone || null,
+      address: data.address || null,
+      apartment: data.apartment || null,
+      city: data.city || null,
+      region: data.region || null,
+      postal_code: data.zip || null,
+      country: data.country || null,
+    }, token);
+    const missingSavedFields = [
+      ['full name', serverUser.full_name],
+      ['phone', serverUser.phone],
+      ['address', serverUser.address],
+      ['apartment', serverUser.apartment],
+      ['city', serverUser.city],
+      ['state / region', serverUser.region],
+      ['postal code', serverUser.postal_code],
+      ['country', serverUser.country],
+    ].filter(([, value]) => !value);
+    if (missingSavedFields.length > 0) {
+      throw new Error(
+        `The identity service did not confirm these saved fields: ${missingSavedFields.map(([label]) => label).join(', ')}. Rebuild and restart identity-service.`,
+      );
+    }
+    const updated = fromServer(serverUser);
+    localStorage.removeItem(profileKey(user.id));
     setUser(updated);
     return updated;
   };

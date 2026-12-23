@@ -1,6 +1,7 @@
 import math
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -17,8 +18,11 @@ from schemas import (
     CartItemRequest,
     CartItemUpdate,
     CartResponse,
+    CheckoutRequest,
     LoginRequest,
     OrderResponse,
+    OrderTrackingResponse,
+    ProfileUpdateRequest,
     ProductFacetsResponse,
     ProductPageResponse,
     ProductCreate,
@@ -31,173 +35,41 @@ from security import DUMMY_PASSWORD_HASH, decode_token, hash_password, issue_tok
 
 SERVICE_ROLE = os.getenv("SERVICE_ROLE", "all")
 
-SEED_PRODUCTS = (
-    {
-        "name": "Gateway Demo Jacket",
-        "brand": "Gateway",
-        "description": "A lightweight everyday jacket with a clean, versatile silhouette.",
-        "price": Decimal("1299.00"),
-        "category": "Clothing",
-        "stock_quantity": 20,
-        "image_url": "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-        "name": "Canvas Backpack",
-        "brand": "Gateway",
-        "description": "A durable canvas backpack with room for daily essentials.",
-        "price": Decimal("899.00"),
-        "category": "Bags",
-        "stock_quantity": 30,
-        "image_url": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-        "name": "Silhouette Seed",
-        "brand": "Gateway",
-        "description": "A small decorative keepsake designed to brighten a workspace.",
-        "price": Decimal("1499.00"),
-        "category": "Accessories",
-        "stock_quantity": 10,
-        "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
-    },
-    {
-        "name": "Everyday Cotton T-Shirt",
-        "brand": "Northstar",
-        "description": "A soft cotton crew-neck shirt for everyday wear.",
-        "price": Decimal("599.00"),
-        "category": "Clothing",
-        "stock_quantity": 45,
-        "image_url": None,
-    },
-    {
-        "name": "Merino Crew Sweater",
-        "brand": "Northstar",
-        "description": "A lightweight merino sweater with a classic crew neck.",
-        "price": Decimal("1899.00"),
-        "category": "Clothing",
-        "stock_quantity": 18,
-        "image_url": None,
-    },
-    {
-        "name": "Lightweight Rain Jacket",
-        "brand": "Trailworks",
-        "description": "A packable shell for wet-weather commutes and walks.",
-        "price": Decimal("2499.00"),
-        "category": "Clothing",
-        "stock_quantity": 12,
-        "image_url": None,
-    },
-    {
-        "name": "Minimal Tote Bag",
-        "brand": "Carrywell",
-        "description": "A reusable canvas tote with reinforced handles.",
-        "price": Decimal("749.00"),
-        "category": "Bags",
-        "stock_quantity": 32,
-        "image_url": None,
-    },
-    {
-        "name": "Travel Organizer",
-        "brand": "Carrywell",
-        "description": "A compact zip organizer for small travel essentials.",
-        "price": Decimal("499.00"),
-        "category": "Bags",
-        "stock_quantity": 27,
-        "image_url": None,
-    },
-    {
-        "name": "Insulated Water Bottle",
-        "brand": "Daymark",
-        "description": "A reusable steel bottle designed to keep drinks cool.",
-        "price": Decimal("899.00"),
-        "category": "Accessories",
-        "stock_quantity": 38,
-        "image_url": None,
-    },
-    {
-        "name": "Wool Beanie",
-        "brand": "Northstar",
-        "description": "A rib-knit beanie made for cool-weather outings.",
-        "price": Decimal("649.00"),
-        "category": "Accessories",
-        "stock_quantity": 21,
-        "image_url": None,
-    },
-    {
-        "name": "Leather Card Holder",
-        "brand": "Carrywell",
-        "description": "A slim wallet for cards and a few folded notes.",
-        "price": Decimal("1199.00"),
-        "category": "Accessories",
-        "stock_quantity": 16,
-        "image_url": None,
-    },
-    {
-        "name": "Ceramic Coffee Mug",
-        "brand": "Homefound",
-        "description": "A sturdy glazed mug for coffee, tea, or cocoa.",
-        "price": Decimal("399.00"),
-        "category": "Home",
-        "stock_quantity": 40,
-        "image_url": None,
-    },
-    {
-        "name": "Adjustable Desk Lamp",
-        "brand": "Homefound",
-        "description": "A compact desk lamp with an adjustable neck.",
-        "price": Decimal("1599.00"),
-        "category": "Home",
-        "stock_quantity": 11,
-        "image_url": None,
-    },
-    {
-        "name": "Notebook Set",
-        "brand": "Papertrail",
-        "description": "A set of three ruled notebooks for notes and lists.",
-        "price": Decimal("299.00"),
-        "category": "Stationery",
-        "stock_quantity": 60,
-        "image_url": None,
-    },
-    {
-        "name": "Wireless Mouse",
-        "brand": "Daymark",
-        "description": "A compact wireless mouse for home or office use.",
-        "price": Decimal("1099.00"),
-        "category": "Electronics",
-        "stock_quantity": 24,
-        "image_url": None,
-    },
-    {
-        "name": "Over-Ear Headphones",
-        "brand": "Daymark",
-        "description": "Comfortable over-ear headphones for daily listening.",
-        "price": Decimal("3299.00"),
-        "category": "Electronics",
-        "stock_quantity": 9,
-        "image_url": None,
-    },
-    {
-        "name": "Compact Umbrella",
-        "brand": "Trailworks",
-        "description": "A folding umbrella that fits in a day bag.",
-        "price": Decimal("799.00"),
-        "category": "Accessories",
-        "stock_quantity": 19,
-        "image_url": None,
-    },
+ORDER_STATUS_DELAYS = (
+    ("order_confirmed", 10),
+    ("ready_for_pickup", 60),
+    ("shipped", 120),
+    ("out_for_delivery", 180),
+    ("delivered", 300),
 )
 
 
-def seed_products(db: Session) -> None:
-    existing_names = set(db.scalars(select(Product.name)))
-    missing_products = [
-        Product(**product)
-        for product in SEED_PRODUCTS
-        if product["name"] not in existing_names
-    ]
-    if missing_products:
-        db.add_all(missing_products)
-        db.commit()
+def advance_order_status(order: Order, now: datetime) -> bool:
+    """Advance and persist the order's timestamped status history."""
+    changed = False
+    history = list(order.status_history or [])
+    if not history:
+        if order.status == "created":
+            order.status = "order_placed"
+        history.append({"status": order.status, "at": order.created_at.isoformat()})
+        order.status_history = history
+        order.status_updated_at = order.created_at
+        changed = True
+
+    elapsed = max(0, (now - order.created_at).total_seconds())
+    threshold = 0
+    completed_statuses = {entry["status"] for entry in history}
+    for status, delay_seconds in ORDER_STATUS_DELAYS:
+        threshold += delay_seconds
+        if elapsed >= threshold and status not in completed_statuses:
+            history.append({"status": status, "at": (order.created_at + timedelta(seconds=threshold)).isoformat()})
+            order.status = status
+            order.status_updated_at = order.created_at + timedelta(seconds=threshold)
+            changed = True
+    if changed:
+        order.status_history = history
+    return changed
+
 
 
 def current_user(
@@ -255,9 +127,6 @@ def cart_response(cart: Cart) -> CartResponse:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_schema()
-    if SERVICE_ROLE in {"all", "catalog"}:
-        with Session(engine) as db:
-            seed_products(db)
     yield
 
 
@@ -308,6 +177,21 @@ if SERVICE_ROLE in {"all", "identity"}:
 
     @app.get("/auth/me", response_model=UserResponse)
     def me(user: User = Depends(current_user)):
+        return user
+
+    @app.patch("/auth/me", response_model=UserResponse)
+    def update_me(
+        data: ProfileUpdateRequest,
+        user: User = Depends(current_user),
+        db: Session = Depends(get_db),
+    ):
+        updates = data.model_dump(exclude_unset=True)
+        for field, value in updates.items():
+            if field == "full_name" and value is None:
+                raise HTTPException(status_code=422, detail="Name cannot be blank")
+            setattr(user, field, value)
+        db.commit()
+        db.refresh(user)
         return user
 
 
@@ -458,14 +342,28 @@ if SERVICE_ROLE in {"all", "commerce"}:
         return cart_response(cart_for_user(db, user))
 
     @app.post("/orders", response_model=OrderResponse, status_code=201)
-    def create_order(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    def create_order(
+        data: CheckoutRequest,
+        user: User = Depends(current_user),
+        db: Session = Depends(get_db),
+    ):
         cart = cart_for_user(db, user)
         if not cart.items:
             raise HTTPException(status_code=409, detail="Cannot order an empty cart")
         for item in cart.items:
             if item.quantity > item.product.stock_quantity:
                 raise HTTPException(status_code=409, detail=f"Insufficient stock for {item.product.name}")
-        order = Order(user_id=user.id, cart_id=cart.id, total=cart_total(cart))
+        placed_at = datetime.utcnow()
+        order = Order(
+            user_id=user.id,
+            cart_id=cart.id,
+            total=cart_total(cart),
+            status="order_placed",
+            status_updated_at=placed_at,
+            status_history=[{"status": "order_placed", "at": placed_at.isoformat()}],
+            created_at=placed_at,
+            **data.model_dump(),
+        )
         order.items = [
             OrderItem(
                 product_id=item.product.id,
@@ -486,9 +384,29 @@ if SERVICE_ROLE in {"all", "commerce"}:
 
     @app.get("/orders", response_model=list[OrderResponse])
     def get_orders(user: User = Depends(current_user), db: Session = Depends(get_db)):
-        return db.scalars(
+        orders = db.scalars(
             select(Order)
             .options(joinedload(Order.items))
             .where(Order.user_id == user.id)
             .order_by(Order.created_at.desc())
         ).unique().all()
+        changed = False
+        now = datetime.utcnow()
+        for order in orders:
+            changed = advance_order_status(order, now) or changed
+        if changed:
+            db.commit()
+        return orders
+
+    @app.get("/orders/track/{order_id}", response_model=OrderTrackingResponse)
+    def track_order(order_id: str, db: Session = Depends(get_db)):
+        order = db.execute(
+            select(Order)
+            .options(joinedload(Order.items))
+            .where(Order.id == order_id.strip())
+        ).unique().scalar_one_or_none()
+        if order is None:
+            raise HTTPException(status_code=404, detail="No order found with that ID")
+        if advance_order_status(order, datetime.utcnow()):
+            db.commit()
+        return order

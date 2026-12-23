@@ -1,7 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
+from datetime import timezone
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
 
 
 class SignupRequest(BaseModel):
@@ -38,9 +41,35 @@ class UserResponse(BaseModel):
     id: int
     email: str
     full_name: str
+    phone: str | None = None
+    address: str | None = None
+    apartment: str | None = None
+    city: str | None = None
+    region: str | None = None
+    postal_code: str | None = None
+    country: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
+    phone: str | None = Field(default=None, pattern=r"^[0-9]{10}$")
+    address: str | None = Field(default=None, max_length=250)
+    apartment: str | None = Field(default=None, max_length=250)
+    city: str | None = Field(default=None, max_length=100)
+    region: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
+    country: str | None = Field(default=None, max_length=100)
+
+    @field_validator("full_name", "phone", "address", "apartment", "city", "region", "postal_code", "country")
+    @classmethod
+    def trim_profile_values(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
 
 class AuthResponse(BaseModel):
@@ -110,8 +139,40 @@ class CartResponse(BaseModel):
     created_at: datetime
 
 
-class OrderRequest(BaseModel):
-    cart_id: str = Field(min_length=36, max_length=36)
+class CheckoutRequest(BaseModel):
+    shipping_name: str = Field(min_length=2, max_length=150)
+    shipping_address: str = Field(min_length=5, max_length=250)
+    shipping_address_extra: str | None = Field(default=None, max_length=250)
+    shipping_city: str = Field(min_length=2, max_length=100)
+    shipping_region: str = Field(min_length=2, max_length=100)
+    shipping_postal_code: str = Field(pattern=r"^[0-9]{6}$")
+    shipping_country: str = Field(min_length=2, max_length=100)
+    shipping_phone: str = Field(pattern=r"^[0-9]{10}$")
+    payment_method: Literal["cash_on_delivery", "card"]
+
+    @field_validator(
+        "shipping_name",
+        "shipping_address",
+        "shipping_city",
+        "shipping_region",
+        "shipping_postal_code",
+        "shipping_country",
+        "shipping_phone",
+    )
+    @classmethod
+    def trim_shipping_values(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Shipping details cannot be blank")
+        return value
+
+    @field_validator("shipping_address_extra")
+    @classmethod
+    def trim_optional_address(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
 
 class OrderItemResponse(BaseModel):
@@ -123,10 +184,56 @@ class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class OrderStatusEvent(BaseModel):
+    status: str
+    at: datetime
+
+    @field_serializer("at")
+    def serialize_at_as_utc(self, value: datetime) -> str:
+        return utc_timestamp(value)
+
+
+def utc_timestamp(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.isoformat().replace("+00:00", "Z")
+
+
 class OrderResponse(BaseModel):
     id: str
     cart_id: str
     status: str
+    status_updated_at: datetime | None
+    status_history: list[OrderStatusEvent]
+    total: Decimal
+    shipping_name: str | None
+    shipping_address: str | None
+    shipping_address_extra: str | None
+    shipping_city: str | None
+    shipping_region: str | None
+    shipping_postal_code: str | None
+    shipping_country: str | None
+    shipping_phone: str | None
+    payment_method: str | None
+    items: list[OrderItemResponse]
+    created_at: datetime
+
+    @field_serializer("created_at", "status_updated_at")
+    def serialize_order_times_as_utc(self, value: datetime | None) -> str | None:
+        return utc_timestamp(value) if value else None
+
+
+class OrderTrackingResponse(BaseModel):
+    id: str
+    status: str
+    status_updated_at: datetime | None
+    status_history: list[OrderStatusEvent]
     total: Decimal
     items: list[OrderItemResponse]
     created_at: datetime
+
+    @field_serializer("created_at", "status_updated_at")
+    def serialize_tracking_times_as_utc(self, value: datetime | None) -> str | None:
+        return utc_timestamp(value) if value else None

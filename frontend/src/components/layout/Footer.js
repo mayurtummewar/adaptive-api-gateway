@@ -32,9 +32,12 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold mb-4 text-sm tracking-wider uppercase text-gray-300">Shop</h4>
             <ul className="space-y-2.5">
-              {['All Products', 'Smartphones', 'Laptops', 'Audio', 'Wearables', 'Gaming'].map(item => (
-                <li key={item}>
-                  <Link to="/products" className="text-gray-400 hover:text-white text-sm transition-colors duration-200">{item}</Link>
+              {[
+                { label: 'All Products', category: null },
+                ...['Accessories', 'Bags', 'Clothing', 'Electronics', 'Fitness'].map(category => ({ label: category, category })),
+              ].map(({ label, category }) => (
+                <li key={label}>
+                  <Link to={category ? `/products?category=${encodeURIComponent(category)}` : '/products'} className="text-gray-400 hover:text-white text-sm transition-colors duration-200">{label}</Link>
                 </li>
               ))}
             </ul>
@@ -43,9 +46,16 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold mb-4 text-sm tracking-wider uppercase text-gray-300">Support</h4>
             <ul className="space-y-2.5">
-              {['FAQ', 'Shipping Policy', 'Return Policy', 'Track Order', 'Contact Us', 'Warranty'].map(item => (
-                <li key={item}>
-                  <a href="#" className="text-gray-400 hover:text-white text-sm transition-colors duration-200">{item}</a>
+              {[
+                { label: 'FAQ', to: '/support/faq' },
+                { label: 'Shipping Policy', to: '/support/shipping' },
+                { label: 'Return Policy', to: '/support/returns' },
+                { label: 'Track Order', to: '/track-order' },
+                { label: 'Contact Us', to: '/support/contact' },
+                { label: 'Warranty', to: '/support/warranty' },
+              ].map(({ label, to }) => (
+                <li key={label}>
+                  <Link to={to} className="text-gray-400 hover:text-white text-sm transition-colors duration-200">{label}</Link>
                 </li>
               ))}
             </ul>

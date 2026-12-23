@@ -21,6 +21,17 @@ services:
         condition: service_healthy
     networks:
       - gateway
+  catalog-seed:
+    build:
+      context: ./backend
+    command: ["python", "seed_products.py"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - gateway
   catalog-service:
     build:
       context: ./backend
@@ -31,6 +42,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      catalog-seed:
+        condition: service_completed_successfully
     networks:
       - gateway
   commerce-service:
