@@ -1,5 +1,5 @@
 {
-  "model": "random-forest-v1",
+  "model": "body-aware-logistic-v2",
   "scikit_learn_version": "1.9.1",
   "features": [
     "path_length",
@@ -11,9 +11,15 @@
     "interarrival_ms",
     "requests_last_10s"
   ],
-  "training_samples": 100,
-  "normal_samples": 80,
-  "suspicious_samples": 20,
+  "text_feature": "request_text",
+  "classes": [
+    "ALLOW",
+    "SUSPICIOUS"
+  ],
+  "training_samples": 41,
+  "normal_samples": 27,
+  "suspicious_samples": 14,
+  "signature_block_samples": 8,
   "rate_limit_threshold": 0.5,
-  "block_threshold": 0.9
+  "block_threshold": 0.99
 }

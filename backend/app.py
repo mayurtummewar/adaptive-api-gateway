@@ -59,12 +59,144 @@ SEED_PRODUCTS = (
         "stock_quantity": 10,
         "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
     },
+    {
+        "name": "Everyday Cotton T-Shirt",
+        "brand": "Northstar",
+        "description": "A soft cotton crew-neck shirt for everyday wear.",
+        "price": Decimal("599.00"),
+        "category": "Clothing",
+        "stock_quantity": 45,
+        "image_url": None,
+    },
+    {
+        "name": "Merino Crew Sweater",
+        "brand": "Northstar",
+        "description": "A lightweight merino sweater with a classic crew neck.",
+        "price": Decimal("1899.00"),
+        "category": "Clothing",
+        "stock_quantity": 18,
+        "image_url": None,
+    },
+    {
+        "name": "Lightweight Rain Jacket",
+        "brand": "Trailworks",
+        "description": "A packable shell for wet-weather commutes and walks.",
+        "price": Decimal("2499.00"),
+        "category": "Clothing",
+        "stock_quantity": 12,
+        "image_url": None,
+    },
+    {
+        "name": "Minimal Tote Bag",
+        "brand": "Carrywell",
+        "description": "A reusable canvas tote with reinforced handles.",
+        "price": Decimal("749.00"),
+        "category": "Bags",
+        "stock_quantity": 32,
+        "image_url": None,
+    },
+    {
+        "name": "Travel Organizer",
+        "brand": "Carrywell",
+        "description": "A compact zip organizer for small travel essentials.",
+        "price": Decimal("499.00"),
+        "category": "Bags",
+        "stock_quantity": 27,
+        "image_url": None,
+    },
+    {
+        "name": "Insulated Water Bottle",
+        "brand": "Daymark",
+        "description": "A reusable steel bottle designed to keep drinks cool.",
+        "price": Decimal("899.00"),
+        "category": "Accessories",
+        "stock_quantity": 38,
+        "image_url": None,
+    },
+    {
+        "name": "Wool Beanie",
+        "brand": "Northstar",
+        "description": "A rib-knit beanie made for cool-weather outings.",
+        "price": Decimal("649.00"),
+        "category": "Accessories",
+        "stock_quantity": 21,
+        "image_url": None,
+    },
+    {
+        "name": "Leather Card Holder",
+        "brand": "Carrywell",
+        "description": "A slim wallet for cards and a few folded notes.",
+        "price": Decimal("1199.00"),
+        "category": "Accessories",
+        "stock_quantity": 16,
+        "image_url": None,
+    },
+    {
+        "name": "Ceramic Coffee Mug",
+        "brand": "Homefound",
+        "description": "A sturdy glazed mug for coffee, tea, or cocoa.",
+        "price": Decimal("399.00"),
+        "category": "Home",
+        "stock_quantity": 40,
+        "image_url": None,
+    },
+    {
+        "name": "Adjustable Desk Lamp",
+        "brand": "Homefound",
+        "description": "A compact desk lamp with an adjustable neck.",
+        "price": Decimal("1599.00"),
+        "category": "Home",
+        "stock_quantity": 11,
+        "image_url": None,
+    },
+    {
+        "name": "Notebook Set",
+        "brand": "Papertrail",
+        "description": "A set of three ruled notebooks for notes and lists.",
+        "price": Decimal("299.00"),
+        "category": "Stationery",
+        "stock_quantity": 60,
+        "image_url": None,
+    },
+    {
+        "name": "Wireless Mouse",
+        "brand": "Daymark",
+        "description": "A compact wireless mouse for home or office use.",
+        "price": Decimal("1099.00"),
+        "category": "Electronics",
+        "stock_quantity": 24,
+        "image_url": None,
+    },
+    {
+        "name": "Over-Ear Headphones",
+        "brand": "Daymark",
+        "description": "Comfortable over-ear headphones for daily listening.",
+        "price": Decimal("3299.00"),
+        "category": "Electronics",
+        "stock_quantity": 9,
+        "image_url": None,
+    },
+    {
+        "name": "Compact Umbrella",
+        "brand": "Trailworks",
+        "description": "A folding umbrella that fits in a day bag.",
+        "price": Decimal("799.00"),
+        "category": "Accessories",
+        "stock_quantity": 19,
+        "image_url": None,
+    },
 )
 
 
 def seed_products(db: Session) -> None:
-    if db.scalar(select(Product.id).limit(1)) is None:
-        db.add_all(Product(**product) for product in SEED_PRODUCTS)
+    existing_names = set(db.scalars(select(Product.name)))
+    missing_products = [
+        Product(**product)
+        for product in SEED_PRODUCTS
+        if product["name"] not in existing_names
+    ]
+    if missing_products:
+        db.add_all(missing_products)
         db.commit()
 
 

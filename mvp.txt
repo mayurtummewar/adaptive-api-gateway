@@ -1,0 +1,30 @@
+- On profile page: personal details should be non-editable initially, when 'edit' button is pressed, then they should be editable.
+
+1. **Connect the frontend to the catalog, cart and order APIs.** Remove the local products, cart and orders data.
+2. **Server-side catalog queries:** pagination, search, category and price filters, and image hosting.
+3. **Checkout data:** shipping addresses and a persisted profile (`PATCH /auth/me`).
+4. **Payment:** use a payment gateway such as Razorpay or Stripe, with webhook confirmation. The order statuses become pending payment, paid, shipped, delivered and cancelled.
+5. **Admin panel:** product and inventory management, and order status updates.
+6. **Account basics:** password reset and email verification.
+7. **Transactional emails:** at least an order confirmation.
+8. **Production basics:** database migrations (Alembic), HTTPS, CORS, backups, CI, and a frontend `package-lock.json` that works.
+
+### To be called a real microservices e-commerce system
+
+These matter for architecture, not for the first customer.
+
+- **Database per service.** Today commerce reads the `products` table directly and carts have a foreign key to `users`. Each service should own its data and talk to others through APIs or events.
+- **More bounded services:** inventory, order, payment, notification and search, plus optionally shipping, reviews and promotions.
+- **Asynchronous messaging** (Kafka, RabbitMQ or NATS). Events such as `OrderPlaced`, `StockReserved` and `PaymentCaptured` replace direct database writes. Use the **outbox pattern** and a **saga** for the order flow: reserve stock, take payment, confirm, or roll back.
+- **Service-to-service security:** the gateway validates the JWT, and each service enforces roles. Internal calls use mTLS or service tokens.
+- **Resilience:** timeouts, retries, circuit breakers and idempotency keys on every write path. Your APISIX rate limiting already covers part of this.
+- **Search and caching:** OpenSearch or Meilisearch for search, Redis for hot data, and a CDN for images.
+- **Observability:** structured logs, metrics, distributed tracing (OpenTelemetry) and alerts.
+- **Delivery:** per-service tests and contract tests, CI/CD, and Kubernetes or similar orchestration.
+- **Commerce extras:** reviews, wishlist, coupons, returns and refunds, order tracking.
+
+### Recommendation
+
+The MVP does not require splitting the architecture further. Items 1 to 5 of the MVP list, plus the three must-fix problems, make a usable store on your current setup. Do the microservice hardening afterwards, starting with a separate database for each service and an event-driven order flow, because those two changes turn the current design into a genuine microservices system.
+
+Your gateway project would gain the most from this order, since a genuine microservices system gives the adaptive gateway real multi-service traffic to protect. If you want, I can take the first step: wire the catalog to the frontend and fix the three backend problems.

@@ -1,6 +1,7 @@
 return function(conf, ctx)
     local core = require("apisix.core")
     local http = require("resty.http")
+    local max_inspected_bytes = 16384
     local args = ngx.var.args or ""
     local uri = ngx.var.uri or "/"
     local path = string.gsub(uri, "^/api", "")
@@ -26,9 +27,91 @@ return function(conf, ctx)
     for _ in pairs(headers) do
         header_count = header_count + 1
     end
+
     ngx.req.read_body()
     local body = ngx.req.get_body_data() or ""
+    local body_file = ngx.req.get_body_file()
+    if body == "" and body_file then
+        local file, file_err = io.open(body_file, "rb")
+        if not file then
+            ngx.log(ngx.ERR, "Cannot inspect request body: ", file_err or "unknown error")
+            return ngx.exit(503)
+        end
+        body = file:read(max_inspected_bytes + 1) or ""
+        file:close()
+    end
+    if #body + #args + #uri + 16 > max_inspected_bytes then
+        ngx.status = 413
+        ngx.say("Request exceeds the AI inspection limit")
+        return ngx.exit(413)
+    end
+
+    local function redact_sensitive(value)
+        if type(value) ~= "table" then
+            return value
+        end
+        local redacted = {}
+        for key, item in pairs(value) do
+            local normalized_key = string.lower(tostring(key))
+            if string.find(normalized_key, "password", 1, true)
+                or string.find(normalized_key, "token", 1, true)
+                or string.find(normalized_key, "secret", 1, true)
+                or string.find(normalized_key, "authorization", 1, true)
+                or string.find(normalized_key, "email", 1, true) then
+                redacted[key] = "[REDACTED]"
+            else
+                redacted[key] = redact_sensitive(item)
+            end
+        end
+        return redacted
+    end
+
+    local is_auth_route = string.find(uri, "^/api/auth/") ~= nil
+    local body_for_model = body
+    if body ~= "" then
+        local decoded_body = core.json.decode(body)
+        if type(decoded_body) == "table" then
+            local encoded_body = core.json.encode(redact_sensitive(decoded_body))
+            if encoded_body then
+                body_for_model = encoded_body
+            elseif is_auth_route then
+                body_for_model = ""
+            end
+        elseif is_auth_route then
+            body_for_model = ""
+        end
+    end
+    local query_for_model = is_auth_route and "" or args
+    local request_text = table.concat({
+        ngx.req.get_method(),
+        uri,
+        query_for_model,
+        body_for_model
+    }, "\n")
     local user_agent = headers["user-agent"] or ""
+    local traffic = ngx.shared.ai_traffic
+    if not traffic then
+        ngx.log(ngx.ERR, "AI traffic counter dictionary is not configured")
+        return ngx.exit(503)
+    end
+    local client_key = ngx.var.remote_addr or "unknown"
+    local now = ngx.now()
+    local request_count, count_err = traffic:incr("count:" .. client_key, 1, 0, 10)
+    if not request_count then
+        ngx.log(ngx.ERR, "Cannot update AI request counter: ", count_err or "unknown error")
+        return ngx.exit(503)
+    end
+    local previous_request_time = traffic:get("last:" .. client_key)
+    local interarrival_ms = 0
+    if previous_request_time then
+        interarrival_ms = math.max(0, (now - previous_request_time) * 1000)
+    end
+    local time_saved, time_err = traffic:set("last:" .. client_key, now, 60)
+    if not time_saved then
+        ngx.log(ngx.ERR, "Cannot update AI request timestamp: ", time_err or "unknown error")
+        return ngx.exit(503)
+    end
+
     local payload = core.json.encode({
         path_length = #path,
         query_length = #args,
@@ -36,8 +119,9 @@ return function(conf, ctx)
         header_count = math.min(header_count, 8),
         user_agent_length = #user_agent,
         request_body_bytes = #body,
-        interarrival_ms = 0,
-        requests_last_10s = 1
+        interarrival_ms = interarrival_ms,
+        requests_last_10s = request_count,
+        request_text = request_text
     })
     local client = http.new()
     client:set_timeout(1000)

@@ -8,6 +8,8 @@ import sklearn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from signatures import detect_attack_signature
+
 
 BASE_DIR = Path(__file__).resolve().parent
 ARTIFACTS = BASE_DIR / "artifacts"
@@ -23,6 +25,11 @@ FEATURES = [
     "interarrival_ms",
     "requests_last_10s",
 ]
+TEXT_FEATURE = "request_text"
+MODEL_NAME = "body-aware-logistic-v2"
+UNEXPECTED_QUERY_LIMIT = 8
+BURST_REQUEST_LIMIT = 6
+BURST_INTERVAL_MS = 100
 
 
 class RequestFeatures(BaseModel):
@@ -34,6 +41,7 @@ class RequestFeatures(BaseModel):
     request_body_bytes: float = Field(ge=0)
     interarrival_ms: float = Field(ge=0)
     requests_last_10s: float = Field(ge=0)
+    request_text: str = Field(default="", max_length=16_384)
 
 
 app = FastAPI(title="AI API Security Service", version="0.2.0")
@@ -52,7 +60,11 @@ def load_artifacts():
     ) as file:
         metadata = json.load(file)
 
-    if metadata["features"] != FEATURES:
+    if (
+        metadata["features"] != FEATURES
+        or metadata.get("text_feature") != TEXT_FEATURE
+        or set(metadata.get("classes", [])) != {"ALLOW", "SUSPICIOUS"}
+    ):
         raise RuntimeError("Model feature order does not match API.")
 
     artifact_version = metadata.get("scikit_learn_version")
@@ -72,7 +84,7 @@ def health():
     return {
         "status": "healthy" if model is not None else "not_ready",
         "model_loaded": model is not None,
-        "model": "random-forest-v1",
+        "model": MODEL_NAME,
     }
 
 
@@ -80,17 +92,67 @@ def health():
 def score(features: RequestFeatures):
     values = features.model_dump()
 
-    if not all(math.isfinite(value) for value in values.values()):
+    if not all(math.isfinite(values[name]) for name in FEATURES):
         raise HTTPException(
             status_code=422,
             detail="Features must be finite numbers.",
         )
 
+    signature = detect_attack_signature(values[TEXT_FEATURE])
+    if signature:
+        return {
+            "anomaly_score": 1.0,
+            "suspicious_probability": 1.0,
+            "rate_limit_threshold": rate_limit_threshold,
+            "block_threshold": block_threshold,
+            "anomalous": True,
+            "decision": "BLOCK",
+            "detection_source": "signature",
+            "signature": signature,
+            "model": MODEL_NAME,
+        }
+
+    if values["query_param_count"] > UNEXPECTED_QUERY_LIMIT:
+        return {
+            "anomaly_score": 1.0,
+            "suspicious_probability": 1.0,
+            "rate_limit_threshold": rate_limit_threshold,
+            "block_threshold": block_threshold,
+            "anomalous": True,
+            "decision": "RATE LIMIT",
+            "detection_source": "query_guardrail",
+            "signature": None,
+            "model": MODEL_NAME,
+        }
+
+    if (
+        values["requests_last_10s"] >= BURST_REQUEST_LIMIT
+        and values["interarrival_ms"] < BURST_INTERVAL_MS
+    ):
+        return {
+            "anomaly_score": 1.0,
+            "suspicious_probability": 1.0,
+            "rate_limit_threshold": rate_limit_threshold,
+            "block_threshold": block_threshold,
+            "anomalous": True,
+            "decision": "RATE LIMIT",
+            "detection_source": "burst_guardrail",
+            "signature": None,
+            "model": MODEL_NAME,
+        }
+
     ordered_values = pd.DataFrame(
-        [[values[name] for name in FEATURES]],
-        columns=FEATURES,
+        [{
+            **{name: values[name] for name in FEATURES},
+            TEXT_FEATURE: values[TEXT_FEATURE],
+        }],
+        columns=[*FEATURES, TEXT_FEATURE],
     )
-    suspicious_probability = float(model.predict_proba(ordered_values)[0][1])
+    classifier_classes = model.named_steps["classifier"].classes_
+    suspicious_index = list(classifier_classes).index(1)
+    suspicious_probability = float(
+        model.predict_proba(ordered_values)[0][suspicious_index]
+    )
 
     if suspicious_probability >= block_threshold:
         decision = "BLOCK"
@@ -106,5 +168,7 @@ def score(features: RequestFeatures):
         "block_threshold": block_threshold,
         "anomalous": decision != "ALLOW",
         "decision": decision,
-        "model": "random-forest-v1",
+        "detection_source": "model",
+        "signature": None,
+        "model": MODEL_NAME,
     }

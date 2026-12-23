@@ -3,6 +3,10 @@ apisix:
   enable_admin: true
   enable_control: true
 
+nginx_config:
+  http_configuration_snippet: |
+    lua_shared_dict ai_traffic 10m;
+
 deployment:
   role: traditional
   role_traditional:

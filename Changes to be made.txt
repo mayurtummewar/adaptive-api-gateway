@@ -1,1 +1,0 @@
-- On profile page: personal details should be non-editable initially, when 'edit' button is pressed, then they should be editable.

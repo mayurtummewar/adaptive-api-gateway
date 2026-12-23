@@ -2,7 +2,9 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import func, select
 
+from app import SEED_PRODUCTS, seed_products
 from models import Product
 
 
@@ -20,7 +22,7 @@ def catalog_products(db):
         ),
         Product(
             name=f"Travel Case {marker}",
-            brand="Canvas",
+            brand=f"Canvas-{marker}",
             description="Carry gear",
             price=Decimal("20.00"),
             category=f"Bags-{marker}",
@@ -89,9 +91,9 @@ def test_products_sort_and_paginate_search_results(client, catalog_products):
 
 
 def test_products_search_matches_brand_and_description(client, catalog_products):
-    _, products = catalog_products
+    marker, products = catalog_products
 
-    brand_response = client.get("/products", params={"search": "canvas"})
+    brand_response = client.get("/products", params={"search": f"Canvas-{marker}"})
     description_response = client.get("/products", params={"search": "CARRY GEAR"})
 
     assert brand_response.status_code == description_response.status_code == 200
@@ -120,3 +122,14 @@ def test_products_reject_inverted_price_bounds(client):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "min_price must not exceed max_price"
+
+
+def test_seed_products_are_idempotent(db):
+    seed_products(db)
+    seed_products(db)
+
+    for product in SEED_PRODUCTS:
+        count = db.scalar(
+            select(func.count(Product.id)).where(Product.name == product["name"])
+        )
+        assert count == 1
