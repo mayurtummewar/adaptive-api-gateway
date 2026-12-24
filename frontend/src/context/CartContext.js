@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext';
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
-  const { user, token, loading: authLoading } = useAuth();
+  const { user, token, loading: authLoading, promptForSignIn } = useAuth();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -67,8 +67,13 @@ export function CartProvider({ children }) {
     }
   };
 
-  const addItem = (product, quantity = 1) =>
-    applyCartRequest(addCartItemRequest(product.id, quantity, token));
+  const addItem = (product, quantity = 1) => {
+    if (!user || !token) {
+      promptForSignIn();
+      return Promise.resolve(false);
+    }
+    return applyCartRequest(addCartItemRequest(product.id, quantity, token));
+  };
 
   const removeItem = (productId) =>
     applyCartRequest(removeCartItemRequest(productId, token));

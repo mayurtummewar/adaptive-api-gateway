@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { HiOutlineUser, HiOutlineMail, HiOutlineLockClosed, HiEye, HiEyeOff } from 'react-icons/hi';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { getReturnPath } from '../authNavigation';
 
 export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
@@ -10,6 +11,8 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = getReturnPath(location.state?.from);
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -27,7 +30,7 @@ export default function Register() {
     try {
       await register(form.name, form.email, form.password);
       toast.success('Account created! Welcome to TechMart 🎉', { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
-      navigate('/');
+      navigate(from, { replace: true });
     } catch (err) {
       toast.error(err.message, { style: { borderRadius: '12px', fontFamily: 'DM Sans, sans-serif' } });
     } finally {
@@ -120,7 +123,7 @@ export default function Register() {
 
           <p className="text-center text-sm text-gray-400 mt-6">
             Already have an account?{' '}
-            <Link to="/login" className="text-primary-500 font-semibold hover:text-primary-600 transition-colors">
+            <Link to="/login" state={{ from }} className="text-primary-500 font-semibold hover:text-primary-600 transition-colors">
               Sign in
             </Link>
           </p>

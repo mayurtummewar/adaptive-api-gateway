@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { HiOutlineShoppingBag, HiOutlineSearch, HiOutlineUser, HiOutlineMenu, HiX, HiOutlineLogout, HiChevronDown, HiOutlineTruck } from 'react-icons/hi';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { getReturnPath, locationPath } from '../../authNavigation';
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -10,7 +11,7 @@ export default function Navbar() {
   const [search, setSearch] = useState('');
   const [userMenu, setUserMenu] = useState(false);
   const { count, setIsOpen } = useCart();
-  const { user, logout } = useAuth();
+  const { user, logout, signInHighlighted } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -110,7 +111,9 @@ export default function Navbar() {
                 )}
               </div>
             ) : (
-              <Link to="/login" className="btn-primary text-sm px-4 py-2">
+              <Link to="/login"
+                state={{ from: getReturnPath(['/login', '/register'].includes(location.pathname) ? location.state?.from : locationPath(location)) }}
+                className={`btn-primary text-sm px-4 py-2 transition-shadow duration-150 ${signInHighlighted ? 'ring-4 ring-amber-400 ring-offset-2 shadow-lg' : ''}`}>
                 <HiOutlineUser className="w-4 h-4" /> Sign In
               </Link>
             )}

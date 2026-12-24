@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { HiOutlineMail, HiOutlineLockClosed, HiEye, HiEyeOff } from 'react-icons/hi';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { getReturnPath } from '../authNavigation';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -11,7 +12,7 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from || '/';
+  const from = getReturnPath(location.state?.from);
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -95,7 +96,7 @@ export default function Login() {
 
           <p className="text-center text-sm text-gray-400 mt-6">
             Don't have an account?{' '}
-            <Link to="/register" className="text-primary-500 font-semibold hover:text-primary-600 transition-colors">
+            <Link to="/register" state={{ from }} className="text-primary-500 font-semibold hover:text-primary-600 transition-colors">
               Create one free
             </Link>
           </p>

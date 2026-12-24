@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { ApiError, signupRequest, loginRequest, meRequest, updateProfileRequest } from '../api';
 
@@ -29,6 +29,17 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
+  const [signInHighlighted, setSignInHighlighted] = useState(false);
+  const highlightTimer = useRef(null);
+
+  const promptForSignIn = () => {
+    toast.error('Authentication required');
+    setSignInHighlighted(true);
+    clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setSignInHighlighted(false), 1000);
+  };
+
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
 
   const clearSession = () => {
     localStorage.removeItem(TOKEN_KEY);
@@ -131,7 +142,7 @@ export function AuthProvider({ children }) {
   const logout = () => clearSession();
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, register, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, token, loading, register, login, logout, updateProfile, signInHighlighted, promptForSignIn }}>
       {children}
     </AuthContext.Provider>
   );
